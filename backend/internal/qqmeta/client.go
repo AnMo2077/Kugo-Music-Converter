@@ -20,7 +20,15 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"kugo-music-converter/internal/utils"
 )
+
+// ErrUnavailable marks a retryable transport or service failure.
+var ErrUnavailable = errors.New("qqmeta: service unavailable")
+
+// ErrNotFound marks a song or cover that the service does not return.
+var ErrNotFound = errors.New("qqmeta: track not found")
 
 const (
 	defaultDetailURL = "https://u.y.qq.com/cgi-bin/musicu.fcg"
@@ -138,28 +146,28 @@ func (c *Client) Lookup(ctx context.Context, songMID string) (*Track, error) {
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("qqmeta: detail request failed: %w", err)
+		return nil, fmt.Errorf("%w: detail request failed: %v", ErrUnavailable, err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("qqmeta: detail status %d", resp.StatusCode)
+		return nil, fmt.Errorf("%w: detail status %d", ErrUnavailable, resp.StatusCode)
 	}
 
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes))
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w: read detail response: %v", ErrUnavailable, err)
 	}
 	var parsed detailResponse
 	if err := json.Unmarshal(raw, &parsed); err != nil {
-		return nil, fmt.Errorf("qqmeta: detail response invalid: %w", err)
+		return nil, fmt.Errorf("%w: detail response invalid: %v", ErrUnavailable, err)
 	}
 	if parsed.Req.Code != 0 {
-		return nil, fmt.Errorf("qqmeta: detail code %d", parsed.Req.Code)
+		return nil, fmt.Errorf("%w: detail code %d", ErrUnavailable, parsed.Req.Code)
 	}
 
 	info := parsed.Req.Data.Track
 	if strings.TrimSpace(info.Name) == "" || strings.TrimSpace(info.Mid) == "" {
-		return nil, errors.New("qqmeta: track not found")
+		return nil, ErrNotFound
 	}
 
 	track := &Track{
@@ -208,7 +216,7 @@ func (c *Client) Cover(ctx context.Context, track *Track, size int) ([]byte, err
 		candidates = append(candidates, fmt.Sprintf(c.singerURL, size, size, track.SingerMID))
 	}
 	if len(candidates) == 0 {
-		return nil, errors.New("qqmeta: no cover mid")
+		return nil, fmt.Errorf("%w: no cover mid", ErrNotFound)
 	}
 
 	var lastErr error
@@ -221,21 +229,25 @@ func (c *Client) Cover(ctx context.Context, track *Track, size int) ([]byte, err
 		setCommonHeaders(req)
 		resp, err := c.httpClient.Do(req)
 		if err != nil {
-			lastErr = err
+			lastErr = fmt.Errorf("%w: cover request failed: %v", ErrUnavailable, err)
 			continue
 		}
 		data, readErr := io.ReadAll(io.LimitReader(resp.Body, maxCoverBytes))
 		_ = resp.Body.Close()
 		if readErr != nil {
-			lastErr = readErr
+			lastErr = fmt.Errorf("%w: read cover: %v", ErrUnavailable, readErr)
+			continue
+		}
+		if resp.StatusCode == http.StatusNotFound {
+			lastErr = fmt.Errorf("%w: cover 404", ErrNotFound)
 			continue
 		}
 		if resp.StatusCode != http.StatusOK || len(data) < minCoverBytes {
-			lastErr = fmt.Errorf("qqmeta: cover status %d", resp.StatusCode)
+			lastErr = fmt.Errorf("%w: cover status %d", ErrUnavailable, resp.StatusCode)
 			continue
 		}
 		if !isJPEG(data) && !isPNG(data) {
-			lastErr = errors.New("qqmeta: cover is not an image")
+			lastErr = fmt.Errorf("%w: cover is not an image", ErrUnavailable)
 			continue
 		}
 		return data, nil
@@ -326,6 +338,7 @@ func (c *Client) Apply(ctx context.Context, ffmpegPath, audioPath string, track 
 	args = append(args, tmpPath)
 
 	cmd := exec.CommandContext(ctx, ffmpegPath, args...)
+	utils.ConfigureBackgroundCommand(cmd)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {

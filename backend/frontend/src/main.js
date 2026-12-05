@@ -168,7 +168,8 @@ const phaseLabels = {
   prepare: "准备文件",
   key: "获取 QQ 音乐密钥",
   decrypt: "解密音频",
-  transcode: "生成输出"
+  transcode: "生成输出",
+  metadata: "写入标签"
 };
 
 function desktopApi() {
