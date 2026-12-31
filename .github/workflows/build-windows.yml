@@ -1,0 +1,206 @@
+name: Build Windows Release
+
+"on":
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TARGET_DIR: ${{ github.workspace }}\target
+
+jobs:
+  build-windows-x64:
+    name: Build Windows x64
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain (MSVC)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable
+          targets: x86_64-pc-windows-msvc
+          components: rustfmt, clippy
+
+      - name: Cache Cargo build artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ". -> target"
+          cache-on-failure: true
+
+      - name: Install FFmpeg
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          choco install ffmpeg -y --no-progress
+          $ffmpeg = (Get-Command ffmpeg -ErrorAction SilentlyContinue).Source
+          if (-not $ffmpeg) {
+            $ffmpeg = (Get-ChildItem "C:\ProgramData\chocolatey" -Recurse -Filter ffmpeg.exe -ErrorAction SilentlyContinue |
+              Select-Object -First 1).FullName
+          }
+          if (-not $ffmpeg -or -not (Test-Path $ffmpeg)) {
+            throw "FFmpeg installation did not produce ffmpeg.exe"
+          }
+          "KUGO_FFMPEG=$ffmpeg" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          & $ffmpeg -version | Select-Object -First 2
+
+      - name: Locate Windows SDK fxc.exe
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $roots = @(
+            "${env:ProgramFiles(x86)}\Windows Kits\10\bin",
+            "${env:ProgramFiles}\Windows Kits\10\bin"
+          )
+          $fxc = $null
+          foreach ($root in $roots) {
+            if (-not (Test-Path $root)) { continue }
+            $versions = Get-ChildItem $root -Directory | Sort-Object Name -Descending
+            foreach ($version in $versions) {
+              $candidate = Join-Path $version.FullName "x64\fxc.exe"
+              if (Test-Path $candidate) {
+                $fxc = $candidate
+                break
+              }
+            }
+            if ($fxc) { break }
+          }
+          if (-not $fxc) {
+            throw "x64 fxc.exe was not found in the installed Windows SDK"
+          }
+          "GPUI_FXC_PATH=$fxc" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          & $fxc /? 2>&1 | Select-Object -First 2
+
+      - name: Run Rust tests
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          cargo test --release --bin KugoMusicConverter
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Build Release and assemble dist
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          pwsh -NoProfile -ExecutionPolicy Bypass -File ./build.ps1 -Toolchain stable
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (Test-Path "dist/KugoMusicConverter.exe")) {
+            throw "Release executable missing from dist"
+          }
+          if (-not (Test-Path "dist/ffmpeg.exe")) {
+            throw "FFmpeg executable missing from dist"
+          }
+          if (-not (Test-Path "dist/MD5SUMS.txt")) {
+            throw "MD5SUMS.txt missing from dist"
+          }
+          if (-not (Test-Path "dist/SHA256SUMS.txt")) {
+            throw "SHA256SUMS.txt missing from dist"
+          }
+          Get-Content "dist/MD5SUMS.txt"
+          Get-ChildItem dist | Select-Object Name, Length
+
+      - name: Create portable-only package
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $version = (Get-Content "VERSION" -Raw).Trim()
+          if ($env:GITHUB_REF_TYPE -eq "tag") {
+            $tag = $env:GITHUB_REF_NAME
+          } else {
+            $tag = "v$version"
+          }
+          $packageName = "KugoStudio-$tag-windows-x64-portable"
+          $zipName = "$packageName.zip"
+          $staging = Join-Path $env:RUNNER_TEMP "KugoStudio-portable-stage"
+          Remove-Item $staging -Recurse -Force -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force -Path $staging | Out-Null
+          Copy-Item -Path "dist/*" -Destination $staging -Recurse -Force
+          $releaseDir = Join-Path (Get-Location) "release"
+          Remove-Item $releaseDir -Recurse -Force -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force -Path $releaseDir | Out-Null
+          $zipPath = Join-Path $releaseDir $zipName
+          Compress-Archive -Path (Join-Path $staging "*") -DestinationPath $zipPath -CompressionLevel Optimal
+          if (-not (Test-Path $zipPath)) { throw "Portable ZIP was not created" }
+          $md5 = (Get-FileHash $zipPath -Algorithm MD5).Hash.ToLowerInvariant()
+          $sha = (Get-FileHash $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          Set-Content -LiteralPath (Join-Path $releaseDir "MD5SUMS.txt") -Value "$md5  $zipName" -Encoding Ascii
+          Set-Content -LiteralPath (Join-Path $releaseDir "SHA256SUMS.txt") -Value "$sha  $zipName" -Encoding Ascii
+          "PORTABLE_ZIP=$zipName" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "PORTABLE_MD5=$md5" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "PORTABLE_SHA256=$sha" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Get-ChildItem $releaseDir | Select-Object Name, Length
+          Get-Content (Join-Path $releaseDir "MD5SUMS.txt")
+
+      - name: Upload portable package artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: KugoStudio-windows-x64-portable
+          path: release/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Prepare portable release notes with MD5
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+          RELEASE_SHA: ${{ github.sha }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $innerMd5 = (Get-Content "dist/MD5SUMS.txt" -Raw).Trim()
+          $body = @(
+            "Portable-only Windows x64 release for $env:RELEASE_TAG.",
+            "",
+            "Commit: $env:RELEASE_SHA",
+            "",
+            "Release asset: $env:PORTABLE_ZIP",
+            "",
+            "This is the portable edition only. No installer or setup package is published. Extract the ZIP and run KugoMusicConverter.exe; ffmpeg.exe is included beside it.",
+            "",
+            "## Portable ZIP MD5",
+            "",
+            '```text',
+            "$env:PORTABLE_MD5  $env:PORTABLE_ZIP",
+            '```',
+            "",
+            "## Portable ZIP SHA-256",
+            "",
+            '```text',
+            "$env:PORTABLE_SHA256  $env:PORTABLE_ZIP",
+            '```',
+            "",
+            "Verify on Windows PowerShell:",
+            "",
+            '```powershell',
+            "Get-FileHash .\$env:PORTABLE_ZIP -Algorithm MD5",
+            "Get-FileHash .\$env:PORTABLE_ZIP -Algorithm SHA256",
+            '```',
+            "",
+            "MD5SUMS.txt and SHA256SUMS.txt for the portable ZIP are attached to this release.",
+            "",
+            "Files inside the portable ZIP (MD5):",
+            "",
+            '```text',
+            $innerMd5,
+            '```'
+          )
+          Set-Content -LiteralPath "release-body.md" -Value ($body -join "`n") -Encoding utf8
+          Get-Content "release-body.md"
+
+      - name: Publish GitHub Release on version tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Kugo Studio ${{ github.ref_name }}
+          body_path: release-body.md
+          files: release/*
+          fail_on_unmatched_files: true
+          overwrite_files: true

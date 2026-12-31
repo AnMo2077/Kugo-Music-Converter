@@ -1,34 +1,8 @@
-# Privacy policy
+# 隐私说明
 
-Last updated: 2026-08-23
-
-Kugo Music Converter is a local desktop application. It does not operate an account service and does not collect analytics or telemetry.
-
-## Local data processing
-
-- Selected music files are decrypted and transcoded on the user's computer.
-- Music files, `KGMusicV3.db`, encryption keys, conversion history and diagnostic logs are not uploaded by the application.
-- For modern QQ Music `.mflac` and `.mgg` files with a `musicex` footer and no embedded ekey, the application reads the current user's local QQ Music account identifier and explicit `authst` fields from `SetCookie.dat` / `_SetCookie.dat`. If those files do not contain a usable field, it opens same-user `QQMusic.exe` and `qmbrowser.exe` processes with query and memory-read permissions only and scans readable memory for an explicit `authst` field.
-- The account identifier, short-lived session value, `media_mid`, and resource filename are sent to the QQ-operated `u.y.qq.com` GetEVkey endpoint through an undocumented client compatibility protocol. It is not a stable public API. The audio payload and local file path are not sent.
-- When metadata embedding is enabled (the default for QQ Music MFLAC/MGG output), the application sends the `songmid` read from the `musicex` footer to the QQ-operated `u.y.qq.com` track-detail endpoint to fetch public title, artist, album, track number, year and genre, and downloads the album cover from the QQ-operated `y.gtimg.cn` CDN. Only the `songmid` is sent; account identifiers, session values, audio data and local file paths are not. The feature can be disabled in conversion settings.
-- QQ Music session values and returned ekeys remain in Go backend memory for the current conversion batch. They are not exposed to the WebView, written to preferences or history, exported in diagnostics, or cached on disk.
-- Output files are written only to the directory selected by the user.
-- Preferences and recent conversion history are stored in the local WebView application data.
-- The user-triggered local music discovery reads known music-client configuration and download folders only to list supported files; discovered paths remain on the device and are not uploaded.
-- The embedded FFmpeg executable is extracted to the per-user application cache and verified by SHA-256 before use.
-
-Users control and may delete their output files, local application data, exported logs and FFmpeg cache at any time.
-
-## Network access
-
-Conversion does not start a local HTTP server. Most supported formats are converted without network access. Modern QQ Music `.mflac` and `.mgg` files without an embedded ekey require an HTTPS request to the QQ-operated `u.y.qq.com` compatibility endpoint as described above. When metadata embedding is enabled, converting a modern QQ Music file also requests public track details from `u.y.qq.com` and the album cover from `y.gtimg.cn`. The optional update check sends a standard HTTPS request to the GitHub Releases API or a configured release mirror. After the user confirms an update, the installer and checksum are downloaded from the official GitHub Release; if the direct download fails, the application may request the same official URLs through the third-party transport fallback `gh.h233.eu.org`. These requests transmit the current application version and normal network metadata required for the request, but no music file, key database, conversion history or diagnostic log.
-
-GitHub processes network metadata according to its own privacy statement: <https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement>.
-
-## Diagnostic information
-
-Diagnostic logs remain local until the user explicitly exports them. Users should review exported logs before attaching them to an issue and should not publish music files, key databases, credentials or personal paths unnecessarily.
-
-## Changes and questions
-
-Material privacy changes will be documented in the repository and release notes. Questions can be opened in the project's GitHub issue tracker without attaching private music files or key databases.
+- 音频解密与转码在本机完成，不上传音频文件或本地路径。
+- 需要 QQ 音乐元数据补全时，只向 `c.y.qq.com` / `u.y.qq.com` 发送歌名检索词或歌曲/资源标识；封面从 `y.gtimg.cn` 下载。
+- 新版 `musicex`（无内嵌 ekey 的 MFLAC/MGG）会把文件尾部携带的 `media_mid` 和资源文件名发送到 `u.y.qq.com` 的 `GetEVkey` 兼容端点，同时携带当前 QQ 音乐登录会话以取得该资源的 ekey。登录会话只在内存中使用，不写入配置、历史、日志或 CSV。
+- 登录凭据读取顺序：`QQMUSIC_AUTHST` 环境变量（如显式设置）→ QQ 音乐 PC 客户端 `SetCookie.dat` / `_SetCookie.dat` 中明确存在的 `"authst"` 字段 → 当前用户 QQMusic.exe / qmbrowser.exe 可读内存中的 `"authst"` JSON 字段。内存扫描只查找该字段，最多 768 MiB / 8 秒，不保留其他内存内容。
+- NCM 解密所需密钥和标签元数据仅在内存中解包；KGG 的 `KGMusicV3.db` 解密后直接载入 SQLite 内存库查询，不写出明文数据库。
+- FFmpeg 仅作为本地转码进程调用，不联网。Rust 版不内嵌 FFmpeg，也不是完全单文件分发；详见 README。

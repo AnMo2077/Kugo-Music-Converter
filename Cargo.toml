@@ -1,0 +1,38 @@
+[package]
+name = "kugo-music-converter"
+version = "0.7.0"
+edition = "2024"
+description = "Kugo Music Converter — 原生音频解密/转码与 QQ 音乐元数据补全（Rust + GPUI Kit）"
+license = "GPL-3.0-or-later"
+
+[[bin]]
+name = "KugoMusicConverter"
+path = "src/main.rs"
+
+[dependencies]
+gpui-kit = "1.2.0"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+lofty = "0.22.4"
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "native-tls", "json"] }
+rfd = "0.15"
+walkdir = "2"
+winreg = "0.55"
+urlencoding = "2"
+aes = "0.8"
+md-5 = "0.10"
+base64 = "0.22"
+rusqlite = { version = "0.32", features = ["bundled", "serialize"] }
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_System_Diagnostics_Debug",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_Memory",
+    "Win32_System_Threading",
+] }
+
+[profile.release]
+opt-level = 2
+lto = "thin"
+codegen-units = 4
+strip = true

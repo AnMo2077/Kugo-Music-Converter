@@ -1,357 +1,217 @@
-<div align="center">
+# Kugo Music Converter · Kugo Studio
 
-<img src="assets/app-logo.png" width="96" alt="Kugo Music Converter" />
+**Rust + GPUI Kit 原生桌面版**：把原 Kugo Music Converter 的加密音频解密/转码能力，与 QQMeta Studio 的 QQ 音乐标签/封面补全合并进同一个 GPUI Kit 窗口。没有 Go、Wails、Node.js、WebView2 或浏览器前端参与构建和运行。
 
-# Kugo Music Converter
+> 原 v0.6.1 的 Go/Wails/WebView2 实现完整保留在 [`legacy-go/`](legacy-go/)，仅作算法参考和历史版本使用；仓库根目录的活动工程是 Rust。
 
-**一键批量解密酷狗、网易云、酷我、QQ 音乐的加密音频，转换为 MP3 / FLAC / WAV**
+## 功能
 
-解密和转码全部在你的电脑上完成，音频文件不会发送到网络；新版 MFLAC/MGG 每个转换批次会连接 QQ 音乐兼容端点取钥
+### 一个统一队列完成解密、转码、补全
 
-[![Release](https://img.shields.io/github/v/release/skxxxkx666/Kugo-Music-Converter?label=Release&color=blue)](https://github.com/skxxxkx666/Kugo-Music-Converter/releases/latest)
-[![License](https://img.shields.io/github/license/skxxxkx666/Kugo-Music-Converter?label=License&color=green)](COPYING)
-[![Go](https://img.shields.io/badge/Go-1.26.6-00ADD8?logo=go&logoColor=white)](https://go.dev/)
-[![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20x64-0078D4?logo=windows&logoColor=white)](#系统要求)
-[![Downloads](https://img.shields.io/github/downloads/skxxxkx666/Kugo-Music-Converter/total?label=Downloads&color=orange)](https://github.com/skxxxkx666/Kugo-Music-Converter/releases)
+- 选择加密音频、普通音频、文件夹（递归扫描）、直接输入路径，或把文件/文件夹从资源管理器拖入窗口加入队列（支持一次拖入多个项目）；
+- 每个文件依次经过：**原生解密 → 可选 FFmpeg 转码 → 可选 QQ 音乐标签与封面补全**；
+- 输出格式：`Copy`（解密/保留原音频格式）、`MP3`、`FLAC`、`WAV`；
+- MP3 使用 LAME VBR，可选择 `V0 最高 / V2 标准 / V5 较小 / V7 最小`；
+- 可选统一输出目录；留空时输出到每个源文件所在目录；
+- 「仅预览」只做解密/匹配/输出规划，不写入、不转码；
+- 目标格式与源文件相同且在同一目录时不会重复编码（只写元数据）；
+- 输出文件以临时文件写入后替换，转码失败不会留下半截目标文件；FFmpeg OGG CRC 类错误自动用容错参数重试一次。
 
-[下载最新版](https://github.com/skxxxkx666/Kugo-Music-Converter/releases/latest) · [功能特性](#功能特性) · [支持格式](#支持格式) · [常见问题](#常见问题)
+### 原生解密（纯 Rust）
 
-![Kugo Music Converter 桌面版界面预览](assets/screenshot.png)
-
-</div>
-
-支持把酷狗 **KGG / KGM / KGMA / VPR**、网易云 **NCM**、酷我 **KWM**、QQ 音乐 **MFLAC / MGG** 以及传统 **QMC** 系列转换为 MP3、FLAC、WAV 或原始音频格式。
-
-## 推广
-
-### ▶ 推荐机场 | FreedomPort
-
-[FreedomPort —— 高性能全链路加速机场](https://www.freedomport.cc)
-
-- **顶级骨干直连 + BGP 多线中转**：精选电信 CN2 GIA、联通 9929、移动 CMI 优质链路，全网智能容灾分流
-- **海外专业团队运营**：多节点物理冗余架构，自动化健康巡检，持久稳定不跑路
-- **超值优惠套餐**：100GB 流量仅需 9.9 元，超低门槛畅享企业级网络
-- **全天候抗晚高峰**：千兆大带宽接入，极低延迟与零丢包，4K/8K 视频与大型项目秒速拉取
-- **AI 与全球流媒体全解锁**：原生支持 ChatGPT、Claude、Cursor、GitHub Copilot 及 Netflix、Disney+ 等全生态
-- **亲民高性价比套餐**：灵活流量配置，支持多端订阅（Clash / Sing-box / Karing / Surge）
-
-👉 **官网直达**：[https://www.freedomport.cc](https://www.freedomport.cc)
-
-## 版本状态
-
-| 版本 | 状态 | 使用方式 |
-|---|---|---|
-| v0.5.1 | 历史版本 | 解压 ZIP，使用 `start.hta` 或 `start.bat` |
-| v0.6.0 | 历史稳定版 | 安装器或便携 EXE |
-| v0.6.1 | 当前稳定版：新增 QQ 音乐 MFLAC/MGG | 安装器（推荐）或便携 EXE |
-
-> v0.6.0 与 v0.6.1 均保持未签名，并为每个正式 EXE 和安装器提供 SHA-256；v0.6.1 不接入 SignPath Foundation。
-
-## 下载当前稳定版
-
-**当前已发布稳定版本：v0.6.1**
-
-| 文件 | 平台 | 说明 |
-|---|---|---|
-| [Kugo-Music-Converter-v0.6.1-windows-amd64-setup.exe](https://github.com/skxxxkx666/Kugo-Music-Converter/releases/download/v0.6.1/Kugo-Music-Converter-v0.6.1-windows-amd64-setup.exe) | Windows x64 | 标准安装器，推荐大多数用户 |
-| [Kugo-Music-Converter-v0.6.1-windows-amd64.exe](https://github.com/skxxxkx666/Kugo-Music-Converter/releases/download/v0.6.1/Kugo-Music-Converter-v0.6.1-windows-amd64.exe) | Windows x64 | 标准便携版，使用系统 WebView2 |
-| [Kugo-Music-Converter-v0.6.1-windows-amd64-webview2-setup.exe](https://github.com/skxxxkx666/Kugo-Music-Converter/releases/download/v0.6.1/Kugo-Music-Converter-v0.6.1-windows-amd64-webview2-setup.exe) | Windows x64 | 内置 WebView2 安装器，体积较大 |
-| [Kugo-Music-Converter-v0.6.1-windows-amd64-webview2.exe](https://github.com/skxxxkx666/Kugo-Music-Converter/releases/download/v0.6.1/Kugo-Music-Converter-v0.6.1-windows-amd64-webview2.exe) | Windows x64 | 内置 WebView2 便携版，体积较大 |
-
-更多已发布版本请前往 [GitHub Releases](https://github.com/skxxxkx666/Kugo-Music-Converter/releases)。
-
-## v0.6.1 新增
-
-在 v0.6.0 桌面版基础上：
-
-- 新增 QQ 音乐新版 `.mflac` / `.mgg`（`musicex`）解密；旧式内嵌 ekey 文件继续离线转换；
-- 修复混合批次隔离：KGG 数据库失败不再拖垮整批，QQ 音乐未登录或网络不可用时只影响对应文件；
-- 修复“查找本机音乐”对 QQ 音乐的发现与归类：优先识别 `VipSongsDownload`，排除未完成缓存；
-- 优化大批量 KGG 解密性能，减少 MAP 计算与 RC4 临时分配；MP3 输出明确使用 `libmp3lame`；
-- 应用内更新优先从官方 GitHub Release 下载，直连失败时尝试备用转发，两条路径均强制校验 SHA-256。
-
-## v0.6.0 做了什么
-
-v0.6.0 是从浏览器本地服务工具到桌面单 EXE 应用的重大升级。
-
-### 使用流程简化
-
-v0.5.1：
-
-```text
-start.hta / start.bat → 本地 HTTP 服务 → localhost:8080 → 浏览器界面
-```
-
-v0.6.0：
-
-```text
-双击 Kugo-Music-Converter-v0.6.0.exe → 桌面窗口
-```
-
-桌面版不再需要 HTA、BAT、浏览器或本地转换端口。
-
-### 单 EXE 与运行时
-
-- 使用 Wails v2 构建 Windows 桌面窗口；
-- HTML、CSS、JavaScript 和 Go 后端编译进同一个 EXE；
-- FFmpeg 压缩后嵌入 EXE；
-- 首次启动自动解压并校验 SHA-256；
-- 后续启动复用 `%LOCALAPPDATA%` 中的已验证缓存；
-- 用户不需要安装 Go、Node.js、Wails 或 FFmpeg。
-
-### 桌面功能
-
-**文件与队列**
-
-- 原生多文件选择、目录递归扫描、文件和文件夹拖放；
-- 队列行选中、双击试听、右键上下文菜单、单项移除和全部清空；
-- 键盘快捷键：`Ctrl+O` 选择文件、`Enter` 开始转换、`Esc` 取消、`Delete` 移除选中项；
-- 查找本机音乐：读取酷狗自定义下载配置并检测酷狗 / 网易云 / 酷我 / QQ 音乐常见下载目录；QQ 音乐会优先扫描 Windows“音乐”已知文件夹下的 `VipSongsDownload`，兼容“音乐”目录重定向；结果按软件分组显示真实品牌图标，支持分组全选、整行点选、结果区折叠（不遍历全盘、不修改源文件，也不把 QQ `downloadproxyNew` 临时缓存当成完成下载）。
-
-**原生桌面体验**
-
-- 实时进度、当前阶段、当前文件和 ETA，进度同步到 Windows 任务栏图标；
-- 转换完成或失败时任务栏闪烁并发送 Windows 通知（窗口不在前台时）；
-- 转换进行中关闭窗口会弹出原生退出确认；
-- 单实例运行，重复启动会激活已有窗口；
-- 原生取消确认，取消不删除已生成的成功文件；
-- 显式自动更新：官方安装器下载 + SHA-256 配套校验；
-- 应用运行时缓存统计和确认清理（仅移除旧 FFmpeg、旧内嵌 WebView2 和更新临时文件）。
-
-**界面**
-
-- 首次启动显示开源声明弹窗（免费开源、谨防第三方付费倒卖），确认后不再弹出；
-- 顶栏提供 GitHub 项目入口图标；
-- 宽屏/全屏时页面完全铺开填满窗口，普通窗口保持紧凑双栏，适配系统缩放与高分屏；
-- 设置面板吸顶、开始转换按钮固定可见，无需滚动；
-- 跟随 Windows 系统深浅色主题，也可在顶栏手动切换并记住选择；
-- 完整键盘焦点、状态播报和错误提示。
-
-**转换与管理**
-
-- MP3、FLAC、WAV、Copy 输出，MP3 音质和并发数选择；
-- 设置自动保存和恢复；
-- KGG 数据库自动检测、手动选择和重新检测；
-- 成功结果试听、定位和打开输出目录；
-- 失败详情、单项重试、全部重试和 CSV 导出；
-- 最近 50 次转换历史；
-- 多目录高级扫描、复制名称/路径和 CSV；
-- 页面诊断记录和 LOG 导出；
-- 更新摘要、忽略指定版本和 GitHub Releases 跳转。
-
-### 底层变化
-
-| v0.5.1 | v0.6.0 |
+| 输入 | 说明 |
 |---|---|
-| 浏览器页面 | Wails 桌面窗口 |
-| HTTP multipart 文件上传 | 本地绝对路径选择 |
-| SSE 转换进度 | Wails Events |
-| `localhost:8080` | 进程内 JavaScript ↔ Go 绑定 |
-| 外置 `tools/ffmpeg.exe` | 内嵌、校验并缓存的 FFmpeg |
-| 多文件发布目录 | 单个桌面 EXE |
+| `.qmc0` `.qmc2` `.qmc3` `.qmc4` `.qmc6` `.qmc8` `.qmcflac` `.qmcogg` `.tkm` | 传统 QMC；静态密钥、QTag、尾部内嵌密钥（MAP / RC4） |
+| `.mflac` `.mgg`（旧式） | 内嵌 ekey，可离线解密 |
+| `.mflac` `.mgg`（新版 `musicex`） | 从本机已登录的 QQ 音乐 PC 客户端取会话 ekey，向 `u.y.qq.com` 的 `GetEVkey` 兼容端点请求该资源密钥；需要客户端保持登录并有资源权限 |
+| `.kgm` `.kgma` `.vpr` | 酷狗 crypto v3 原生解密 |
+| `.kgg` / `.kgm` v5 | 使用 `kgg.key` 或 `KGMusicV3.db` 中的 ekey；加密数据库在内存中解密并通过 SQLite 内存库查询 `ShareFileItems`，不落盘 |
+| `.ncm` | 网易云 NCM 原生解密（AES-128-ECB 提取密钥 + 音频 XOR） |
+| `.kwm` | 酷我 KWM 原生解密 |
 
-## 功能特性
+普通音频输入：`.mp3` `.flac` `.ogg` `.m4a` `.wav` `.aac` `.wma` `.dff`。
 
-### 转换
+### QQ 音乐标签与封面（合并自 QQMeta Studio）
 
-- KGG、KGM、KGMA、VPR、NCM、KWM、MFLAC、MGG 和传统 QMC 批量解密；
-- MP3、FLAC、WAV 转码；
-- 保持原格式的 Copy 模式；
-- 并发转换；
-- 实时进度与 ETA；
-- 中途取消；
-- OGG CRC 容错转码；
-- 转码失败时的结构化错误和降级处理；
-- AAC、M4A、WMA、DFF 等原始格式检测；
-- 无法识别格式时输出 HEX 头部诊断。
+- 文件名解析兼容 `歌手 - 歌名`、`歌名-歌手`、`_L/_M/_H/_SQ/_HQ` 后缀、`sasakure_UK _ 初音未来`、括号翻译名 `蜘蛛糸モノポリー (蜘蛛丝Monopoly)` / `SAKURA (樱花)` 等（`(Live)` 等版本注释保留，不会被误删）；
+- 搜索顺序：`smartbox_new` → `search_for_qq_cp` → `client_search_cp`；
+- 自动读取 Windows 系统代理或环境变量代理，代理失败自动直连；
+- 写入歌名、歌手、专辑、专辑艺术家、音轨号、碟号、年份、流派；
+- 下载 500×500 封面并内嵌，封面失败时回退为仅写文本标签；
+- 使用 `lofty` 纯 Rust 写标签，不重新编码音频。
 
-### KGG 解密
+### 原生 GPUI Kit 界面
 
-- 自研 QMC2 MAP / RC4 解密；
-- ekey V1 / V2 与 TEA-CBC；
-- `KGMusicV3.db` 内存解密；
-- 数据库首页完整性校验；
-- 数据库解密结果按路径、大小和修改时间缓存；
-- 支持 `KGG_DB_MASTER_KEY` 环境变量覆盖 master key。
+- **GPUI WinUI/Fluent 风格**：中性表面、8px 卡片圆角、浅色/深色外观；设置项集中在左侧「设置」分组中，不再占用标题栏拖拽区；
+- **主题与颜色**：外观页参照 WinUI 设置页，提供浅色/深色/跟随系统三张主题预览卡片；「跟随系统」会监听 Windows 外观变化；主题色提供「跟随 Windows」以及青碧、翡翠绿、琥珀金、暖橙、朱红、樱粉、紫罗兰、鸢尾紫、靛蓝、石墨灰共 11 个强调色，切换后按钮、输入框、开关、菜单指示器、进度条等同步换色；
+- **背景与字体**：外观页提供背景质感（纯色不透明 / 带渐变底纹的半透明亚克力表面）、界面字体（默认系统字体 / Segoe UI / Microsoft YaHei UI）和「重置此页」按钮；
+- 队列统计不再占用顶部：文件总数、已完成、待处理、已跳过、失败五张紧凑指标卡移到队列页右侧栏底部，按 3 + 2 两行排列，只保留标签、彩色圆点、数字和单位；
+- **左侧菜单栏**：分「队列」与「设置」两组。队列组为全部 / 待处理 / 已完成 / 未匹配 / 失败，点击直接筛选队列；设置组包含「转换与补全」「外观」，点击后在主区域打开对应设置页；选中项使用 250 ms Fluent move 曲线滑动的强调色胶囊与左侧标记，布局参考 WinUI NavigationView；「全部」四宫格与「转换与补全」三滑块图标直接用 GPUI 原生图元绘制，不依赖可能空白的外部 SVG；
+- **Argus 风格动效**：切换菜单时队列以 220 ms ease-enter 曲线淡入并轻微上移；进度条宽度以 220 ms 过渡；菜单指示器与页面入场动画使用 GPUI `with_max_fps(180)` 限帧，窗口在非活动、节能和 thermal 状态下的最小帧间隔也设为 5.56 ms；
+- **WinUI 下拉菜单**：输出格式、MP3 VBR 音质、主题模式、背景质感、字体使用自行实现的 GPUI WinUI ComboBox/Flyout：32px 高触发器、4px 圆角、细描边；弹出层 8px 圆角，背景/边框/悬停行/选中行全部使用不透明实色（深色 `#2b2b2b` / `#3f3f3f`，浅色 `#ffffff` / `#e8e8e8`），不会透出底层内容；选中行使用左侧 3px 强调色条 + 半粗文字；支持点击外部关闭、选中后关闭、任务运行时禁用；
+- 中间队列：复选框、文件名、匹配结果、状态标签、筛选、全选/全不选；
+- 队列页右侧为运行状态与详情栏：开始/停止、进度条、选中曲目详情、提示，以及底部紧凑的队列统计；
+- 「转换与补全」设置页：输出格式、MP3 音质、输出目录、添加路径、递归扫描、QQ 音乐元数据开关、封面开关、仅预览、开始/停止与进度；
+- 「外观」设置页：主题预览卡片、主题模式下拉、强调色面板、背景质感与字体设置，以及右上角「重置此页」；
+- 选中曲目详情：专辑、曲目/年份、流派、SongMID、完整状态消息；
+- 底部状态栏：版本、技术栈、运行状态、支持格式；左栏底部不再显示 `180 Hz Motion` 字样。
 
-### 管理和工具
+> 180 fps 是动画时钟与 GPUI 重绘的目标上限；实际呈现帧率仍由显示器刷新率和 Windows DWM/GPU 垂直同步决定，不会通过关闭 VSync 强行撕裂画面。
 
-- 文件/目录拖放；
-- 队列和失败恢复；
-- 音频试听；
-- 输出文件定位；
-- 目录扫描；
-- CSV 和诊断日志导出；
-- 本机历史记录；
-- GitHub Release 更新检测。
+## 构建
 
-## 支持格式
+### 环境
 
-| 输入格式 | 来源 | 是否需要数据库 |
-|---|---|---|
-| `.kgg` | 酷狗 Hi-Res | 需要 `KGMusicV3.db` |
-| `.kgm` | 酷狗 | 不需要 |
-| `.kgma` | 酷狗 | 不需要 |
-| `.vpr` | 酷狗 VIP | 不需要 |
-| `.ncm` | 网易云音乐 | 不需要 |
-| `.kwm` | 酷我音乐 | 不需要 |
-| `.mflac/.mgg` | QQ 音乐（QMC2） | 旧式内嵌 ekey 文件离线解密；`musicex` 新版文件每个转换批次需要已登录 QQ 音乐 PC 客户端和网络 |
-| `.qmc0/.qmc2/.qmc3/.qmc4/.qmc6/.qmc8` | QQ 音乐（传统 QMC） | 不需要 |
-| `.qmcflac/.qmcogg/.tkm` | QQ 音乐（传统 QMC） | 不需要 |
+- Windows 10/11 x64；
+- Rust `1.101.0`（本机构建使用 `stable-x86_64-pc-windows-gnu` + MinGW-w64 GCC 16.2.0）；
+- GPUI D3D11 渲染器需要 `fxc.exe`（Windows SDK 的 Direct3D 着色器编译器），用 `GPUI_FXC_PATH` 指定；
+- MinGW 的 `dlltool` 对中文路径支持不佳，因此 `CARGO_TARGET_DIR` 要指向 ASCII 路径（构建脚本默认 `%LOCALAPPDATA%\KugoRustTarget`）。
 
-| 输出格式 | 说明 |
-|---|---|
-| MP3 | VBR 音质可选 |
-| FLAC | 无损 |
-| WAV | 无压缩 PCM |
-| Copy | 保持解密后的原始音频格式 |
-
-## 系统要求
-
-- Windows 10 / 11；
-- 64 位处理器和操作系统；
-- Windows 7 不在支持范围内；
-- 标准版需要 Microsoft Edge WebView2 Runtime，Windows 10/11 与新版 Microsoft Edge 通常已经包含；
-- 内置 WebView2 版携带 Microsoft Fixed Version Runtime，适合无法安装运行时的受管控环境，但下载体积和首次启动缓存明显更大；
-- v0.6.0 起的当前正式构建均强制内嵌 FFmpeg。
-
-## 历史版 v0.5.1 使用方法
-
-1. 下载并解压 v0.5.1 ZIP；
-2. 双击 `start.hta` 启动，或使用 `start.bat`；
-3. 等待浏览器打开 `http://localhost:8080`；
-4. 拖入文件或选择目录；
-5. 设置输出格式和目录后开始转换。
-
-> v0.5.1 依赖本地 HTTP 服务。请勿直接打开 `public/index.html`，否则页面无法连接后端。
-
-## v0.6.1 开发构建
-
-### 前置条件
-
-- Go 1.26.6；
-- Wails CLI v2.14.0；
-- Windows WebView2 Runtime；
-- NSIS 3（用于生成按用户安装器）。
-
-### 开发构建
+一键构建（自动寻找本机已缓存的旧版 Kugo FFmpeg 并复制到输出目录）：
 
 ```powershell
-cd backend
-wails build -trimpath -o Kugo-Music-Converter-v0.6.1-dev.exe
+./build.ps1
+# 如果系统执行策略禁止直接运行脚本：
+powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
 ```
 
-该构建不嵌入 FFmpeg，只适合界面和绑定开发。
-
-### 正式双版本构建
+构建并部署到 `%LOCALAPPDATA%\Programs\KugoStudio`：
 
 ```powershell
-./build-release.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Deploy
 ```
 
-脚本会获取并校验固定版本的 FFmpeg 与 WebView2 载荷，运行完整测试，分别生成标准版和内置 WebView2 版，并校验 PE 元数据、体积差异和未签名状态。输出位于：
-
-```text
-dist/release/Kugo-Music-Converter-v0.6.1-windows-amd64.exe
-dist/release/Kugo-Music-Converter-v0.6.1-windows-amd64-webview2.exe
-dist/release/Kugo-Music-Converter-v0.6.1-windows-amd64-setup.exe
-dist/release/Kugo-Music-Converter-v0.6.1-windows-amd64-webview2-setup.exe
-```
-
-两个便携 EXE 和两个按用户安装器均内嵌 FFmpeg；安装器默认写入 `%LOCALAPPDATA%\Programs\Kugo Music Converter`，不要求管理员权限。内置 WebView2 变体还携带 Fixed Runtime `151.0.4129.93`，因此体积显著更大。当前 v0.6.1 发布链保持未签名并要求各资产 SHA-256；本版本不接入 SignPath Foundation，详见 [SIGNING.md](SIGNING.md)。
-
-### 测试
+手动指定 FFmpeg 或工具链：
 
 ```powershell
-cd backend
-node --check frontend/src/main.js
-go test ./...
-go test -tags "runtimebundle,release" ./...
-go vet ./...
+./build.ps1 -FfmpegPath C:\path\to\ffmpeg.exe -Toolchain stable-gnu
 ```
 
-## KGG 数据库说明
-
-KGG 文件需要酷狗客户端的 `KGMusicV3.db`。常见路径：
+输出：
 
 ```text
-%APPDATA%\KuGou8\KGMusicV3.db
+dist/KugoMusicConverter.exe
+dist/ffmpeg.exe            # 若找到 FFmpeg
+dist/README.md
+dist/THIRD-PARTY-NOTICES.md
+dist/COPYING
+dist/PRIVACY.md
+dist/VERSION
+dist/FFMPEG-SOURCE.md
+dist/FFMPEG-LICENSE.txt
 ```
 
-程序会自动检测，也支持手动选择和重新检测。
+### GitHub Actions 自动构建
 
-如果新下载的 KGG 文件解密失败，通常是数据库尚未包含最新歌曲密钥。请先在酷狗客户端播放一次歌曲，再重新加载最新数据库。
+工作流位于 [`.github/workflows/build-windows.yml`](.github/workflows/build-windows.yml)：
 
-## MFLAC / MGG 说明
+- 触发：推送到 `main`、向 `main` 提 Pull Request、推送 `v*` 标签，或手动 `workflow_dispatch`；
+- 运行器：`windows-latest`（Rust MSVC 工具链 `x86_64-pc-windows-msvc`）；
+- 步骤：Checkout → 安装 Rust stable + rustfmt/clippy → 缓存 Cargo → Chocolatey 安装 FFmpeg → 定位 Windows SDK 的 `x64/fxc.exe` 并设置 `GPUI_FXC_PATH` → `cargo test --release` → `build.ps1 -Toolchain stable` → 校验 `dist` → 打包便携 ZIP → 上传 `KugoStudio-windows-x64-portable` artifact；
+- `build.ps1` 会为 `dist/` 内所有实际资产生成 `MD5SUMS.txt` 和 `SHA256SUMS.txt`（标准 `<hash>  <文件名>` 格式）；
+- 便携包命名为 `KugoStudio-<tag>-windows-x64-portable.zip`（非标签构建使用 `VERSION` 生成版本名），ZIP 内包含 EXE、FFmpeg、内部校验文件、README、许可与第三方声明；
+- artifact 只包含便携 ZIP 及其 `MD5SUMS.txt`、`SHA256SUMS.txt`（不包含安装器），保留 14 天；
+- **推送 `v*` 标签发版**：自动构建后通过 `softprops/action-gh-release` 创建/更新 GitHub Release；**Release 只发布便携版资产**：
+  - `KugoStudio-<tag>-windows-x64-portable.zip`
+  - `MD5SUMS.txt`（便携 ZIP 的 MD5）
+  - `SHA256SUMS.txt`（便携 ZIP 的 SHA-256）
+  
+  不发布安装器、setup 或松散 EXE。Release 说明中直接写入便携 ZIP 的 MD5 与 SHA-256、PowerShell 校验命令，以及 ZIP 内各文件的 MD5 列表；启用 `fail_on_unmatched_files` 与 `overwrite_files`，缺资产即失败、重跑会覆盖旧资产。
 
-旧式、文件尾部内嵌 ekey 的 `.mflac/.mgg` 可直接离线解密。新版 `musicex` 文件不再携带 ekey：转换时需要启动 QQ 音乐 PC 客户端，并登录下载该文件且仍具备资源权限的账号。程序读取当前用户 QQ 音乐 `SetCookie.dat/_SetCookie.dat` 中明确的 `authst` 字段；文件中没有可用字段时，以查询和内存读取权限扫描同用户 `QQMusic.exe/qmbrowser.exe` 的可读内存。随后使用文件尾部的 `media_mid` 和资源名向 QQ 音乐运营的 `u.y.qq.com` 未公开兼容端点请求 ekey。音频内容、本地路径、历史和日志不会发送，登录会话与 ekey 不写入配置、历史或日志。
+发版示例：
 
-部分新版 MFLAC 的 raw 解密流在已声明时长结束后带一个残缺 FLAC 包。Copy 模式会使用内嵌 FFmpeg 严格校验；检测到该模式时自动无损重建 FLAC 并再次严格复验。MGG Copy 保持原始 OGG。
+```powershell
+git tag v0.7.0
+git push origin v0.7.0
+```
 
-QQ 音乐未运行、未登录、会话过期、账号无资源权限或网络不可用时，仅对应的新版 MFLAC/MGG 项失败，同批次其他格式继续转换。
+推送标签后等待 **Actions → Build Windows Release** 成功，Release 页面即可下载便携 ZIP 与校验文件；解压后运行 `KugoMusicConverter.exe`（同目录已带 `ffmpeg.exe`）。也可在 **Actions → Build Windows Release → Run workflow** 手动触发（手动触发或 PR 只上传 artifact，不发布 Release），无需在本地安装 MSVC。
 
-## 隐私和网络
+也可以直接调用 Cargo（确保环境变量已按上面设置）：
 
-- 音频解密和转码在本机完成；
-- 音频文件不会发送到云端；
-- 只有无内嵌 ekey 的新版 MFLAC/MGG 会连接 QQ 音乐运营的未公开兼容端点，发送当前 QQ 音乐会话、账号标识、`media_mid` 和资源文件名以取得该资源的 ekey；
-- QQ 音乐会话和 ekey 只在本次转换的 Go 后端内存中使用，不进入 WebView、本机历史、配置、CSV 或诊断日志；
-- 桌面版转换进程不监听 TCP 端口；
-- v0.5.1 只监听本机 `localhost`；
-- 检查更新会访问 GitHub Release API 或预设镜像；只有用户确认自动更新后，程序才会从官方 GitHub Release 下载安装器和 SHA-256。
+```powershell
+cargo +stable-gnu test --bin KugoMusicConverter
+cargo +stable-gnu build --release
+```
 
-## 常见问题
+> **FFmpeg 说明**：Rust 版不再把 FFmpeg 压缩嵌入 EXE，而是调用独立的 `ffmpeg.exe`。查找顺序：`KUGO_FFMPEG` → 程序目录/`vendor` → 旧版 Kugo 运行时缓存 → `PATH`。`build.ps1` 会把找到的 FFmpeg 放到 `dist/` 和部署目录，因此使用脚本构建的分发目录开箱即用。Copy 解密和标签补全不需要 FFmpeg。
 
-| 问题 | 处理方式 |
-|---|---|
-| MFLAC/MGG 转换提示未登录或会话过期 | 启动 QQ 音乐 PC 客户端并登录下载该文件的账号；新版 `musicex` 文件每个转换批次都需要联网取钥 |
-| MFLAC/MGG 提示账号无权取得密钥 | 确认当前账号仍具备该资源权限，必要时在 QQ 音乐客户端重新下载文件 |
-| KGG 转换失败 | 检查 `KGMusicV3.db`，在酷狗客户端播放歌曲后重新检测 |
-| 桌面版提示运行时未就绪 | 确认使用带 `runtimebundle` 的正式构建，而不是开发构建 |
-| 标准版无法显示窗口 | 安装 Microsoft Edge WebView2 Runtime，或改用内置 WebView2 版 |
-| 内置 WebView2 版第一次启动较慢 | EXE 约 339 MiB，首次启动需解压约 661 MiB 的 Fixed Runtime 缓存，后续会复用 |
-| 桌面版第一次启动稍慢 | 首次启动需要解压和校验内嵌 FFmpeg |
-| Windows 显示“未知发布者” | 当前正式资产按发布策略未签名；仅从本仓库 Releases 下载并核对 SHA-256 |
-| 桌面版设置或历史消失 | WebView 本机应用数据被清理后，设置和历史会重置 |
-| v0.5.1 页面无法连接后端 | 必须通过 `start.hta` 或 `start.bat` 启动完整链路 |
-| Windows 7 无法运行 | v0.6.x 不支持 Windows 7 |
+## 命令行
 
-## 项目结构
+```powershell
+# 启动 GUI
+.\dist\KugoMusicConverter.exe
+
+# 只给一个已转换好的音频补全 QQ 音乐标签/封面（兼容原 QQMeta Studio 参数）
+.\dist\KugoMusicConverter.exe --apply "歌手 - 歌名.mp3" [--no-cover] [--dry-run]
+
+# 解密/转码单个或多个文件
+.\dist\KugoMusicConverter.exe --convert "歌手 - 歌名.mflac" --format flac --output "D:\Music Out"
+
+# 解密/转码并补全 QQ 音乐标签与封面
+.\dist\KugoMusicConverter.exe --convert "歌手 - 歌名.mgg" --format mp3 --quality 2 --metadata --output "D:\Music Out"
+
+# 只预览，不写入任何文件
+.\dist\KugoMusicConverter.exe --convert "歌手 - 歌名.mgg" --format copy --metadata --dry-run
+
+# 帮助
+.\dist\KugoMusicConverter.exe --help
+```
+
+`--convert` 支持：`--format copy|mp3|flac|wav`、`--quality 0|2|5|7`、`--output <目录>`、`--metadata`、`--no-cover`、`--dry-run`。
+
+## 验证
+
+`cargo test` 的 25 项单元测试全部通过，其中解密测试包括：
+
+- QMC 静态 / MAP / RC4 三套上游逐字节测试向量（4 个完整容器文件 + 静态向量）；
+- TEA ekey 派生结果与上游 256/512 字节密钥完全一致；
+- 合成 NCM、KGM v3、KWM 容器解密后字节一致；
+- 内存 SQLite `ShareFileItems` 密钥表读取；
+- FFmpeg 参数（MP3 VBR / WAV PCM / 容错重试参数）和输出格式循环。
+- 左侧菜单筛选映射、滑动指示器坐标、180fps 时钟目标，以及 11 种主题色在深/浅色模式下的调色板换色。
+
+本机真实文件验证：
+
+- 普通 MP3 → WAV / FLAC 转码成功，WAV 解码无错误；
+- FLAC 转码后补全 QQ 音乐标签（歌名、歌手、专辑、流派、专辑艺术家）并内嵌 500×500 封面；
+- 真实新版 `musicex` `.mgg`（孙燕姿 - 绿光）通过本机 QQ 音乐会话 ekey 解密为 OGG，并转成 MP3，标签和 500×500 封面均写入成功，解码无错误；
+- QMC 完整容器文件通过 CLI 解密后与上游目标文件 SHA-256 一致；
+- 新 GPUI 窗口标题 `Kugo 音乐转换工坊`，启动后进程响应正常。
+
+本机没有真实 KGG 文件、KWM 文件和 NCM 文件可供测试：KGG v5 / KWM / NCM 的解密链路均已实现，其中 KGM v3、NCM、KWM 使用合成容器做字节级单元测试，KGG 数据库读取通过临时 SQLite 密钥表测试；真实 KGG 文件仍建议用你本机的 `KGMusicV3.db` 做一次实际转换确认。
+
+## 目录结构
 
 ```text
-Kugo-Music-Converter-Modpacks/
-├── backend/
-│   ├── main.go                    # Wails 桌面入口、单实例和关窗拦截
-│   ├── app.go                     # 原生选择器、启动状态和运行时
-│   ├── app_conversion.go          # 桌面转换任务和事件
-│   ├── app_features.go            # 扫描、导出、试听和更新
-│   ├── app_update.go              # 官方 Release 下载、SHA-256 校验和安装器启动
-│   ├── app_cache.go               # 应用运行时缓存统计与安全清理
-│   ├── app_music_discovery.go     # 查找本机音乐的分组、去重和受限扫描
-│   ├── app_windows_integration.go # 任务栏进度、完成通知、单实例（Windows）
-│   ├── frontend/src/              # 桌面前端（含内联图标精灵和 Inter 字体）
-│   ├── internal/runtimebundle/    # FFmpeg 嵌入和缓存
-│   ├── internal/webview2bundle/   # Fixed WebView2 嵌入、解压、权限和缓存
-│   └── cmd/server/                # 迁移期保留的 v0.5.x HTTP 入口
-├── public/                        # 迁移期保留的 v0.5.x 浏览器前端
-├── test-clean-install.ps1         # 干净测试机安装、自检、卸载门禁
-├── test-sample-coverage.ps1       # 真实样本覆盖清点与转换回归门禁
-├── start.hta / start.bat          # 迁移期保留的 v0.5.x 启动器
-├── build-release.ps1              # 标准版 / 内置 WebView2 版构建与门禁
-├── verify-release.ps1             # PE 元数据、Authenticode、时间戳与哈希验证
-├── SIGNING.md                      # v0.6.0 / v0.6.1 未签名决策
-├── SIGNING-POLICY.md               # 未启用的未来签名政策草案
-├── PRIVACY.md / SECURITY.md        # 隐私和安全报告政策
-├── THIRD-PARTY-NOTICES.md          # 第三方组件与许可证说明
-├── FFMPEG-SOURCE.md                # 内嵌 FFmpeg 来源、配置和对应源代码
-├── WEBVIEW2-SOURCE.md              # 内置 WebView2 版本、哈希和官方来源
-└── COPYING
+Cargo.toml / Cargo.lock
+build.ps1                  Rust Release 构建、FFmpeg 复制、可选部署
+src/
+  main.rs                  GPUI Kit 界面、队列、设置与 CLI 入口
+  convert.rs               统一转换流程、FFmpeg 转码、输出路径与批处理
+  decrypt.rs               QMC/KGM/KGG/NCM/KWM 原生解密
+  qmckey.rs                新版 musicex 的 QQ 音乐会话 ekey 获取
+  meta.rs                  QQ 音乐搜索/详情/封面/标签写入（合并自 QQMeta Studio）
+tests/fixtures/qmc/        unlock-music QMC 测试向量
+legacy-go/                 原 v0.6.1 Go/Wails/WebView2 实现（只读参考，不再构建）
+COPYING                    GPL-3.0 许可
+PRIVACY.md                 隐私说明
+THIRD-PARTY-NOTICES.md     第三方组件与算法来源
 ```
 
-## 当前分支状态
+## 与旧版的功能边界
 
-v0.6.1 是当前公开稳定版，已完成 MFLAC/MGG、QQ 音乐发现与归类修复、性能优化、更新下载兜底、四资产构建和两种安装器无残留验收。
+这次重写把核心转换链路和 QQ 音乐元数据工作室合并为 Rust + GPUI Kit，并保留了完整的旧版代码用于参考。以下旧版外围功能**尚未迁移**到 Rust 版：
 
-## 许可证
+- 本地音乐库自动发现、程序内更新检查/自动更新、安装器与内置 WebView2 变体；
+- 任务栏进度/闪烁/系统通知、单实例激活、关闭中确认；
+- 最近转换历史、CSV 导出、失败汇总/单项重试、失败诊断日志导出；
+- 页面内音频试听、双击打开/定位输出、右键菜单、键盘快捷键；
+- 多线程并发转码（当前为顺序队列；停止在下一个文件边界生效）。
 
-本项目基于 [GNU General Public License v3.0](COPYING) 发布。第三方组件、内嵌 FFmpeg 与 WebView2 来源见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)、[FFMPEG-SOURCE.md](FFMPEG-SOURCE.md) 与 [WEBVIEW2-SOURCE.md](WEBVIEW2-SOURCE.md)。隐私、安全和当前未签名状态见 [PRIVACY.md](PRIVACY.md)、[SECURITY.md](SECURITY.md) 与 [SIGNING.md](SIGNING.md)。
+这些功能不是被新工程隐藏，而是旧版 `legacy-go/` 仍保留的原功能。如果后续需要，可在现有 Rust 模块上继续迁移。
+
+## 许可
+
+- 原项目及本重写：GPL-3.0-or-later，见 [`COPYING`](COPYING)；
+- QMC 算法与测试向量参考 unlock-music/cli（MIT），详见 [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md)。
