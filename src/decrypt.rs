@@ -1,6 +1,7 @@
 //! Native decryptors for QQ Music (QMC / QTag / musicex), Kugou KGM/KGMA/VPR/KGG,
 //! NetEase NCM and Kuwo KWM containers. Everything here is pure Rust; the
-//! original Go/Wails implementation under `legacy-go/` is only a reference.
+//! original Go/Wails implementation preserved on the `legacy-go` branch is
+//! only a reference.
 //!
 //! The QMC helpers are a faithful port of unlock-music's algorithms (MIT).
 //! KGG database decryption is a port of the Kugou PC database loader used by

@@ -1,6 +1,6 @@
 # Kugo Music Converter · Kugo Studio
 
-Rust + GPUI Kit 原生 Windows 桌面工具：把加密音频解密/转码与 QQ 音乐标签、封面补全合并在同一个窗口里。界面采用 WinUI/Fluent 风格，支持左侧队列菜单、外观设置、自定义主题色、下拉选择与文件拖放入队。运行和构建不依赖 Go、Wails、Node.js 或 WebView2；原 v0.6.1 实现仅保留在 [`legacy-go/`](legacy-go/) 作参考。
+Rust + GPUI Kit 原生 Windows 桌面工具：把加密音频解密/转码与 QQ 音乐标签、封面补全合并在同一个窗口里。界面采用 WinUI/Fluent 风格，支持左侧队列菜单、外观设置、自定义主题色、下拉选择与文件拖放入队。运行和构建不依赖 Go、Wails、Node.js 或 WebView2；原 v0.6.1 Go/Wails 实现已从 `main` 移除，保留在 `legacy-go` 分支和 Git 历史中作参考。
 
 - 解密：QMC/QTag、旧式 MFLAC/MGG、新版 musicex ekey、KGMA/VPR、KGG、NCM、KWM。
 - 转换：Copy / MP3 / FLAC / WAV；MP3 VBR 可选 V0/V2/V5/V7。
@@ -70,9 +70,9 @@ src/
   qmckey.rs                musicex 的 QQ 音乐会话 ekey 获取
   meta.rs                  QQ 音乐搜索、封面与标签写入
 tests/fixtures/qmc/        QMC 测试向量
-legacy-go/                 原 Go/Wails/WebView2 实现（只读参考，不参与构建）
 .github/workflows/         自动构建与便携版 Release 发布
-.gitattributes             legacy-go 与测试向量标记为 linguist-vendored
+.gitattributes             测试向量标记为 linguist-vendored
+FFMPEG-SOURCE.md / FFMPEG-LICENSE.txt
 COPYING / PRIVACY.md / THIRD-PARTY-NOTICES.md
 ```
 
@@ -82,6 +82,7 @@ COPYING / PRIVACY.md / THIRD-PARTY-NOTICES.md
 - 转码为顺序队列，停止在下一个文件边界生效。
 - 新版 musicex 文件需要登录 QQ 音乐 PC 客户端。
 - 没有真实 KGG/KWM/NCM 样本时，这些格式使用合成容器/临时 SQLite 做单元测试；KGG 真机解密仍建议用本机 `KGMusicV3.db` 确认。
+- 旧版 Go/Wails 实现保留在 `legacy-go` 分支和 Git 历史中，不再位于 `main`，也不参与当前构建。
 
 ## 许可
 

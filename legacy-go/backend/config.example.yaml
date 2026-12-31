@@ -1,8 +1,0 @@
-addr: ":8080"
-ffmpeg_bin: "tools/ffmpeg.exe"
-public_dir: "public"
-default_output: "output"
-max_file_size: 1073741824  # 1 GiB
-max_files: 500
-concurrency: 3
-parse_form_memory: 33554432  # 32 MiB

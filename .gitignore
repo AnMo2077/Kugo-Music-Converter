@@ -20,10 +20,6 @@ output/
 # Local tools / cached runtimes
 tools/
 vendor/
-legacy-go/backend/build/
-legacy-go/backend/internal/runtimebundle/payload/
-legacy-go/backend/internal/webview2bundle/payload/
-
 # OS / editors
 .DS_Store
 Thumbs.db

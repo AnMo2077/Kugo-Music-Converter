@@ -44,11 +44,11 @@ foreach ($doc in $releaseDocs) {
         Copy-Item -Force $sourceDoc (Join-Path $dist $doc)
     }
 }
-$ffmpegSource = Join-Path $repo "legacy-go\FFMPEG-SOURCE.md"
+$ffmpegSource = Join-Path $repo "FFMPEG-SOURCE.md"
 if (Test-Path $ffmpegSource) {
     Copy-Item -Force $ffmpegSource (Join-Path $dist "FFMPEG-SOURCE.md")
 }
-$ffmpegLicense = Join-Path $repo "legacy-go\LICENSES\FFmpeg.txt"
+$ffmpegLicense = Join-Path $repo "FFMPEG-LICENSE.txt"
 if (Test-Path $ffmpegLicense) {
     Copy-Item -Force $ffmpegLicense (Join-Path $dist "FFMPEG-LICENSE.txt")
 }

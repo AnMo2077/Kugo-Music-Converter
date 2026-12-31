@@ -1,6 +1,2 @@
-# The old Go/Wails/WebView2 implementation is kept only as a reference.
-# Mark it as vendored so GitHub Linguist does not count it as active project code.
-legacy-go/** linguist-vendored
-
-# QMC decryption test vectors and upstream license fixture.
+# QMC decryption test vectors and upstream license fixture are not project source.
 tests/fixtures/** linguist-vendored

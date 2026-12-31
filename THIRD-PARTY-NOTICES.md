@@ -14,7 +14,7 @@ This Rust rewrite keeps the original project's GPL-3.0-or-later license (see
 | rusqlite + SQLite | in-memory KGG key database queries | MIT / public domain (SQLite) |
 | aes, md-5, base64 | container decryption and ekey derivation | MIT / Apache-2.0 |
 | rfd, walkdir, winreg, windows-sys | native dialogs, directory scanning, Windows integration | MIT / Apache-2.0 / Unlicense |
-| FFmpeg | MP3 / FLAC / WAV transcoding (separate executable) | LGPL/GPL depending on build; see `FFMPEG-SOURCE.md` in `legacy-go/` |
+| FFmpeg | MP3 / FLAC / WAV transcoding (separate executable) | LGPL/GPL depending on build; see `FFMPEG-SOURCE.md` |
 
 The complete lockfile is `Cargo.lock`.
 
@@ -28,7 +28,7 @@ used only for verifying byte-for-byte compatibility. A copy of that project's
 MIT license is at `tests/fixtures/qmc/LICENSE_unlock-music.txt`.
 
 The KGM v3/v5, NCM, KWM and KGG database algorithms were ported from the
-previous implementation in this repository (`legacy-go/`) and the same
+previous implementation preserved on the `legacy-go` branch and the same
 unlock-music algorithm family.
 
 The QQ Music public metadata endpoints and the `GetEVkey` request shape come
