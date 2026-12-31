@@ -194,10 +194,13 @@ src/
   meta.rs                  QQ 音乐搜索/详情/封面/标签写入（合并自 QQMeta Studio）
 tests/fixtures/qmc/        unlock-music QMC 测试向量
 legacy-go/                 原 v0.6.1 Go/Wails/WebView2 实现（只读参考，不再构建）
+.gitattributes             将 legacy-go/ 与测试向量标记为 linguist-vendored
 COPYING                    GPL-3.0 许可
 PRIVACY.md                 隐私说明
 THIRD-PARTY-NOTICES.md     第三方组件与算法来源
 ```
+
+GitHub 语言统计由仓库根目录的 `.gitattributes` 控制：`legacy-go/**` 和 `tests/fixtures/**` 已标记为 `linguist-vendored`，因此 GitHub 的语言栏只统计当前活动的 Rust + GPUI 工程，不把保留的旧 Go/Wails/JS 参考代码算作项目语言。
 
 ## 与旧版的功能边界
 
