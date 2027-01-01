@@ -3885,7 +3885,7 @@ dependencies = [
 
 [[package]]
 name = "kugo-music-converter"
-version = "0.7.0"
+version = "0.7.1"
 dependencies = [
  "aes 0.8.4",
  "base64 0.22.1",

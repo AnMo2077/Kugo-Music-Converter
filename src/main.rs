@@ -4,6 +4,8 @@ mod convert;
 mod decrypt;
 mod meta;
 mod qmckey;
+mod ui;
+use ui::*;
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -19,11 +21,11 @@ use gpui_kit::{
 use gpui_kit::component::{
     Disableable as _, Icon, Sizable as _, Theme, ThemeMode, TitleBar,
     h_flex, v_flex,
-    button::{Button, ButtonVariants},
+
     checkbox::Checkbox,
     input::{Input, InputEvent, InputState},
     label::Label,
-    switch::Switch,
+
 };
 use gpui_kit::*;
 use gpui_kit::prelude::FluentBuilder as _;
@@ -98,20 +100,19 @@ impl AccentChoice {
     fn colors(self, dark: bool) -> (Rgba, Rgba) {
         let (light, dark_color) = match self {
             Self::System => (0x005FB8, 0x60CDFF),
-            Self::Teal => (0x007B83, 0x5AD8E0),
-            Self::Green => (0x107C10, 0x6BD98A),
-            Self::Gold => (0x9A6400, 0xFFD166),
-            Self::Orange => (0xC2410C, 0xFF9A4D),
-            Self::Red => (0xC42B1C, 0xFF7B6B),
-            Self::Pink => (0xC2185B, 0xFF86C8),
-            Self::Purple => (0x6B4FD8, 0xB9A6FF),
-            Self::Violet => (0x8764B8, 0xD0B8FF),
-            Self::Indigo => (0x4051B5, 0x9BB0FF),
-            Self::Gray => (0x5D6870, 0xB8C4CC),
+            Self::Teal => (0x00867D, 0x4ECDC4),
+            Self::Green => (0x0F7B0F, 0x00CC6A),
+            Self::Gold => (0x9D5D00, 0xFFD166),
+            Self::Orange => (0xCA5010, 0xFFA94D),
+            Self::Red => (0xC42B1C, 0xFF8A7A),
+            Self::Pink => (0xD6336C, 0xFF8CA8),
+            Self::Purple => (0x8E4EC6, 0xC18CFF),
+            Self::Violet => (0xC239B3, 0xF78CD7),
+            Self::Indigo => (0x5B5BD6, 0xA99BFF),
+            Self::Gray => (0x5B6472, 0xA7B4C8),
         };
         let accent = rgb(if dark { dark_color } else { light });
-        let on_accent = if dark { rgb(0x00131F) } else { rgb(0xFFFFFF) };
-        (accent, on_accent)
+        (accent, on_accent(accent))
     }
 
     fn swatch(self, dark: bool) -> Rgba {
@@ -221,95 +222,95 @@ impl FontChoice {
     }
 }
 
+fn on_accent(color: Rgba) -> Rgba {
+    let linear = |c: f32| if c <= 0.03928 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) };
+    let luminance = 0.2126 * linear(color.r) + 0.7152 * linear(color.g) + 0.0722 * linear(color.b);
+    rgb(if luminance > 0.42 { 0x061B16 } else { 0xFFFFFF })
+}
+
 #[derive(Clone, Copy)]
 struct Palette {
+    dark: bool,
     bg: Rgba,
     card: Rgba,
     card_alt: Rgba,
-    menu_bg: Rgba,
-    menu_border: Rgba,
-    menu_hover: Rgba,
-    menu_selected: Rgba,
     input: Rgba,
     stroke: Rgba,
     ink: Rgba,
     muted: Rgba,
     faint: Rgba,
+    hover: Rgba,
+    hover_strong: Rgba,
+    press: Rgba,
+    control_checked: Rgba,
+    control_face: Rgba,
+    control_hover: Rgba,
+    control_edge: Rgba,
+    green: Rgba,
+    amber: Rgba,
+    danger: Rgba,
+    violet: Rgba,
+    pink: Rgba,
+    transparent: Rgba,
+    menu_bg: Rgba,
     accent: Rgba,
     on_accent: Rgba,
     cyan: Rgba,
-    violet: Rgba,
-    green: Rgba,
-    amber: Rgba,
-    pink: Rgba,
-    danger: Rgba,
-    hover: Rgba,
     selected: Rgba,
-    transparent: Rgba,
 }
 
 impl Palette {
     fn for_mode(dark: bool) -> Self {
-        if dark {
-            Self {
-                bg: rgb(0x202020),
-                card: rgb(0x2b2b2b),
-                card_alt: rgb(0x323232),
-                menu_bg: rgb(0x2b2b2b),
-                menu_border: rgb(0x454545),
-                menu_hover: rgb(0x383838),
-                menu_selected: rgb(0x3f3f3f),
-                input: rgb(0x2d2d2d),
-                stroke: rgba(0xffffff16),
-                ink: rgb(0xffffff),
-                muted: rgb(0xc7c7c7),
-                faint: rgb(0x9a9a9a),
-                accent: rgb(0x60cdff),
-                on_accent: rgb(0x00131f),
-                cyan: rgb(0x46cff4),
-                violet: rgb(0x9b8cff),
-                green: rgb(0x4fd18b),
-                amber: rgb(0xf4b446),
-                pink: rgb(0xff7aa8),
-                danger: rgb(0xff6a5c),
-                hover: rgba(0xffffff0d),
-                selected: rgba(0x60cdff24),
-                transparent: rgba(0x00000000),
-            }
-        } else {
-            Self {
-                bg: rgb(0xf3f3f3),
-                card: rgb(0xffffff),
-                card_alt: rgb(0xf9f9f9),
-                menu_bg: rgb(0xffffff),
-                menu_border: rgb(0xd4d4d4),
-                menu_hover: rgb(0xf3f3f3),
-                menu_selected: rgb(0xe8e8e8),
-                input: rgb(0xffffff),
-                stroke: rgba(0x0000001a),
-                ink: rgb(0x1a1a1a),
-                muted: rgb(0x5c5c5c),
-                faint: rgb(0x8a8a8a),
-                accent: rgb(0x005fb8),
-                on_accent: rgb(0xffffff),
-                cyan: rgb(0x0a8bbd),
-                violet: rgb(0x6a52ec),
-                green: rgb(0x1f9d55),
-                amber: rgb(0xc27a00),
-                pink: rgb(0xd6336c),
-                danger: rgb(0xc42b1c),
-                hover: rgba(0x0000000a),
-                selected: rgba(0x005fb81c),
-                transparent: rgba(0x00000000),
-            }
+        let mode = |night, day| if dark { night } else { day };
+        let (accent, on_accent) = AccentChoice::System.colors(dark);
+        let card = mode(rgb(0x23252B), rgb(0xFFFFFF));
+        Self {
+            dark,
+            bg: mode(rgb(0x191A1E), rgb(0xF3F3F3)),
+            card,
+            card_alt: mode(rgb(0x2A2D34), rgb(0xF7F8FA)),
+            input: mode(rgb(0x1D1F24), rgb(0xFFFFFF)),
+            stroke: mode(rgba(0xFFFFFF12), rgba(0x00000014)),
+            ink: mode(rgb(0xF1F2F6), rgb(0x1B1C22)),
+            muted: mode(rgb(0xA9ADBB), rgb(0x5B5F6D)),
+            faint: mode(rgb(0x727689), rgb(0x8E92A0)),
+            hover: mode(rgba(0xFFFFFF0B), rgba(0x0000000A)),
+            hover_strong: mode(rgba(0xFFFFFF14), rgba(0x0000000F)),
+            press: mode(rgba(0xFFFFFF08), rgba(0x00000012)),
+            control_checked: mode(rgba(0xFFFFFF1F), rgb(0xFFFFFF)),
+            control_face: mode(rgba(0xFFFFFF0F), rgba(0xFFFFFFB8)),
+            control_hover: mode(rgba(0xFFFFFF16), rgba(0xFAFAFA8C)),
+            control_edge: mode(rgba(0xFFFFFF0E), rgba(0x00000012)),
+            green: mode(rgb(0x4FD18B), rgb(0x1F9D55)),
+            amber: mode(rgb(0xF4B446), rgb(0xC27A00)),
+            danger: mode(rgb(0xFF6A5C), rgb(0xC42B1C)),
+            violet: mode(rgb(0x9B8CFF), rgb(0x6A52EC)),
+            pink: mode(rgb(0xFF7AA8), rgb(0xD6336C)),
+            transparent: rgba(0),
+            // Menus stay opaque even above acrylic cards.
+            menu_bg: card,
+            accent,
+            on_accent,
+            cyan: accent,
+            selected: accent.opacity(if dark { 0.18 } else { 0.14 }),
         }
+    }
+
+    fn accent_hover(self, primary: bool) -> Rgba {
+        let tint = if self.dark { rgb(0xffffff) } else { rgb(0) };
+        let amount = match (self.dark, primary) {
+            (true,true) => 0.14, (true,false) => 0.12,
+            (false,true) => 0.10, (false,false) => 0.08,
+        };
+        self.accent.blend(tint.opacity(amount))
     }
 
     fn with_accent(mut self, dark: bool, accent: AccentChoice) -> Self {
         let (color, on_color) = accent.colors(dark);
         self.accent = color;
         self.on_accent = on_color;
-        self.selected = color.opacity(if dark { 0.14 } else { 0.10 });
+        self.cyan = color;
+        self.selected = color.opacity(if dark { 0.18 } else { 0.14 });
         self
     }
 
@@ -344,13 +345,13 @@ fn apply_component_accent(dark: bool, accent: AccentChoice, font: FontChoice, cx
         theme.colors.muted = palette.card_alt.into();
         theme.colors.muted_foreground = palette.muted.into();
         theme.colors.border = palette.stroke.into();
-        theme.colors.popover = palette.card_alt.into();
+        theme.colors.popover = palette.menu_bg.into();
         theme.colors.popover_foreground = palette.ink.into();
         theme.colors.list = palette.card_alt.into();
         theme.colors.list_hover = palette.hover.into();
-        theme.colors.secondary = palette.card_alt.into();
-        theme.colors.secondary_hover = palette.hover.into();
-        theme.colors.secondary_active = palette.selected.into();
+        theme.colors.secondary = palette.control_face.into();
+        theme.colors.secondary_hover = palette.control_hover.into();
+        theme.colors.secondary_active = palette.press.into();
         theme.colors.secondary_foreground = palette.ink.into();
         theme.colors.title_bar = palette.bg.into();
         theme.colors.title_bar_border = palette.stroke.into();
@@ -358,17 +359,23 @@ fn apply_component_accent(dark: bool, accent: AccentChoice, font: FontChoice, cx
         theme.colors.accent = accent_hsla;
         theme.colors.accent_foreground = on_hsla;
         theme.colors.button_primary = accent_hsla;
-        theme.colors.button_primary_hover = accent_hsla.opacity(0.90);
-        theme.colors.button_primary_active = accent_hsla.opacity(0.80);
+        theme.colors.button_primary_hover = palette.accent_hover(true).into();
+        theme.colors.button_primary_active = accent_hsla.opacity(0.90);
+        theme.colors.primary = accent_hsla;
+        theme.colors.primary_foreground = on_hsla;
+        theme.colors.primary_hover = palette.accent_hover(true).into();
+        theme.colors.primary_active = accent_hsla.opacity(0.90);
+        theme.colors.caret = accent_hsla;
+        theme.colors.danger = palette.danger.into();
         theme.colors.button_primary_foreground = on_hsla;
         theme.colors.link = accent_hsla;
         theme.colors.link_hover = accent_hsla.opacity(0.90);
         theme.colors.link_active = accent_hsla.opacity(0.80);
-        theme.colors.list_active = accent_hsla.opacity(if dark { 0.18 } else { 0.12 });
+        theme.colors.list_active = palette.selected.into();
         theme.colors.list_active_border = accent_hsla;
         theme.colors.progress_bar = accent_hsla;
         theme.colors.ring = accent_hsla;
-        theme.colors.selection = accent_hsla.opacity(0.28);
+        theme.colors.selection = accent_hsla.opacity(0.32);
         theme.colors.slider_bar = accent_hsla;
         theme.colors.slider_thumb = accent_hsla;
         theme.colors.switch = accent_hsla;
@@ -485,7 +492,15 @@ enum DropdownKind {
     Font,
 }
 
+fn menu_height(n:usize)->f32 { (8 + 34*n + n.saturating_sub(1)) as f32 }
+
 impl DropdownKind {
+    fn label(self) -> &'static str {
+        match self { Self::Theme=>"主题模式",Self::Format=>"输出格式",Self::Quality=>"MP3 音质",Self::Backdrop=>"背景质感",Self::Font=>"字体" }
+    }
+    fn len(self)->usize {
+        match self { Self::Theme=>ThemePreference::ALL.len(), Self::Format=>4, Self::Quality=>convert::MP3_QUALITIES.len(), Self::Backdrop=>2, Self::Font=>FontChoice::ALL.len() }
+    }
     fn index(self) -> usize {
         match self {
             Self::Theme => 0,
@@ -549,7 +564,12 @@ struct AppView {
     batch_done: usize,
     queue_filter: QueueFilter,
     settings_page: Option<SettingsPage>,
-    rail_indicator_from: f32,
+    rail_motion: RailMotion,
+    rail_wake: Option<Task<()>>,
+    rail_focus: [FocusHandle; 7],
+    enter: Entrance,
+    metric_values: [usize;5],
+    metric_epochs: [usize;5],
     view_epoch: usize,
     status: String,
     logs: Vec<String>,
@@ -558,6 +578,9 @@ struct AppView {
     filter_input: Entity<InputState>,
     open_dropdown: Option<DropdownKind>,
     dropdown_closed_at: Option<Instant>,
+    dropdown_cursor: usize,
+    dropdown_epoch: usize,
+    dropdown_focus: [FocusHandle; 5],
     _subscriptions: Vec<Subscription>,
     tx: Sender<UiEvent>,
     rx: Receiver<UiEvent>,
@@ -585,6 +608,11 @@ impl AppView {
             window.appearance(),
             WindowAppearance::Dark | WindowAppearance::VibrantDark
         );
+        let activation_sub=cx.observe_window_activation(window, |this:&mut Self,window,cx| {
+            if window.is_window_active() { gpui_kit::base::apply_system_reduce_motion(cx); }
+            else { this.open_dropdown=None; }
+            cx.notify();
+        });
         let appearance_sub = cx.observe_window_appearance(window, |this, window, cx| {
             let dark = matches!(
                 window.appearance(),
@@ -635,7 +663,11 @@ impl AppView {
             batch_done: 0,
             queue_filter: QueueFilter::All,
             settings_page: None,
-            rail_indicator_from: rail_indicator_top(0),
+            rail_motion: RailMotion::at(0),
+            rail_wake: None,
+            rail_focus:std::array::from_fn(|_|cx.focus_handle()),
+            enter:Entrance::Rest,
+            metric_values:[0;5], metric_epochs:[0;5],
             view_epoch: 0,
             status: "添加加密或普通音频文件，选择输出格式后开始转换".to_string(),
             logs: vec!["就绪 · 原生解密 / FFmpeg 转码 / QQ 音乐元数据补全".to_string()],
@@ -644,7 +676,10 @@ impl AppView {
             filter_input,
             open_dropdown: None,
             dropdown_closed_at: None,
-            _subscriptions: vec![filter_sub, appearance_sub],
+            dropdown_cursor: 0,
+            dropdown_epoch: 0,
+            dropdown_focus: std::array::from_fn(|_| cx.focus_handle()),
+            _subscriptions: vec![filter_sub, appearance_sub,activation_sub],
             tx,
             rx,
         }
@@ -861,11 +896,9 @@ impl AppView {
         }
         // Jump back to the queue view so dropped files/scan progress are visible.
         if self.settings_page.is_some() {
-            let from = rail_indicator_top(self.selected_rail_index());
-            self.rail_indicator_from = from;
             self.settings_page = None;
             self.queue_filter = QueueFilter::All;
-            self.view_epoch = self.view_epoch.wrapping_add(1);
+            self.begin_view_change(cx);
         }
         self.open_dropdown = None;
         if !files.is_empty() {
@@ -1036,12 +1069,11 @@ impl AppView {
         if self.settings_page.is_none() && self.queue_filter == filter {
             return;
         }
-        self.rail_indicator_from = rail_indicator_top(self.selected_rail_index());
         self.queue_filter = filter;
         self.settings_page = None;
         self.open_dropdown = None;
         self.selected = None;
-        self.view_epoch = self.view_epoch.wrapping_add(1);
+        self.begin_view_change(cx);
         self.push_log(format!("左侧菜单 · 切换视图：{}", filter.label()));
         cx.notify();
     }
@@ -1051,10 +1083,9 @@ impl AppView {
             return;
         }
         self.open_dropdown = None;
-        self.rail_indicator_from = rail_indicator_top(self.selected_rail_index());
         self.settings_page = Some(page);
         self.selected = None;
-        self.view_epoch = self.view_epoch.wrapping_add(1);
+        self.begin_view_change(cx);
         self.push_log(format!("设置 · {}", page.label()));
         cx.notify();
     }
@@ -1196,102 +1227,87 @@ impl AppView {
                 self.font_choice.index(),
             ),
         };
-        let open = self.open_dropdown == Some(kind);
-        let trigger = h_flex()
-            .id(SharedString::from(format!("winui-combo-{}", kind.index())))
-            .w(px(width))
-            .h(px(32.))
-            .px(px(10.))
-            .gap(px(8.))
-            .items_center()
-            .justify_between()
-            .rounded(px(4.))
-            .bg(theme.input)
-            .border_1()
-            .border_color(if open { theme.accent.opacity(0.75) } else { theme.stroke })
-            .opacity(if disabled { 0.55 } else { 1.0 })
-            .cursor_pointer()
-            .child(txt(current, 12., theme.ink, FontWeight::NORMAL))
-            .child(Icon::new(IconName::ChevronDown).size_4().text_color(theme.muted))
-            .on_click(cx.listener(move |this, _, _, cx| {
-                if disabled {
-                    return;
-                }
-                if this.open_dropdown == Some(kind) {
-                    this.open_dropdown = None;
-                } else if this
-                    .dropdown_closed_at
-                    .is_some_and(|at| at.elapsed() < Duration::from_millis(120))
-                {
-                    this.open_dropdown = None;
-                } else {
-                    this.open_dropdown = Some(kind);
-                }
-                cx.notify();
-            }));
-
-        let mut root = h_flex().relative().w(px(width)).child(trigger);
-        if open {
-            let mut popup = v_flex()
-                .id(SharedString::from(format!("winui-flyout-{}", kind.index())))
-                .occlude()
-                .absolute()
-                .top(px(36.))
-                .left(px(0.))
-                .w(px(width))
-                .p(px(4.))
-                .gap(px(1.))
-                .rounded(px(8.))
-                .bg(theme.menu_bg)
-                .border_1()
-                .border_color(theme.menu_border)
-                .on_mouse_down_out(cx.listener(move |this, _, _, cx| {
-                    if this.open_dropdown == Some(kind) {
-                        this.open_dropdown = None;
-                        this.dropdown_closed_at = Some(Instant::now());
-                        cx.notify();
+        let open = self.open_dropdown == Some(kind) && !disabled;
+        let trigger = gpui_kit::base::Button::new(("combo",kind.index()))
+            .accessibility_label(format!("{}，{}",kind.label(),current)).aria_expanded(open)
+            .track_focus(&self.dropdown_focus[kind.index()]).disabled(disabled)
+            .relative().w(px(width)).h(px(32.)).px(px(10.)).gap(px(8.)).justify_between()
+            .rounded(px(4.)).bg(theme.control_face).border_1()
+            .border_color(if open {theme.accent} else {theme.stroke})
+            .opacity(if disabled {0.5} else {1.}).text_color(theme.ink).text_size(px(12.5)).whitespace_nowrap()
+            .when(!disabled, |b| b.cursor_pointer().hover(move |s|s.bg(theme.control_hover))
+                .active(move |s|s.bg(theme.press).text_color(theme.muted))
+                .focus_visible(move |s|focus_ring(s,theme))
+                .on_key_down(cx.listener(move |this,e:&KeyDownEvent,window,cx| {
+                    if this.open_dropdown.is_none() && matches!(e.keystroke.key.as_str(), "up"|"down") {
+                        this.open_menu(kind,selected_index,window,cx);
+                        cx.stop_propagation();
                     }
-                }));
-            for (index, option) in options.into_iter().enumerate() {
-                let selected = index == selected_index;
-                let mut row = div()
-                    .id(SharedString::from(format!("winui-option-{}-{index}", kind.index())))
-                    .relative()
-                    .w_full()
-                    .h(px(34.))
-                    .px(px(11.))
-                    .rounded(px(4.))
-                    .flex()
-                    .items_center()
-                    .cursor_pointer()
-                    .child(txt(
-                        option,
-                        12.,
-                        if selected { theme.ink } else { theme.muted },
-                        if selected { FontWeight::SEMIBOLD } else { FontWeight::NORMAL },
-                    ));
-                if selected {
-                    row = row.bg(theme.menu_selected).child(
-                        div()
-                            .absolute()
-                            .left(px(0.))
-                            .top(px(9.))
-                            .w(px(3.))
-                            .h(px(16.))
-                            .rounded(px(1.5))
-                            .bg(theme.accent),
-                    );
+                })))
+            .child(edge(theme)).child(current)
+            .child(Icon::new(if open {IconName::ChevronUp} else {IconName::ChevronDown}).with_size(px(16.)).text_color(theme.muted))
+            .on_click(cx.listener(move |this,_,window,cx| {
+                if this.dropdown_closed_at.is_none_or(|at| at.elapsed() >= Duration::from_millis(120)) {
+                    this.open_menu(kind,selected_index,window,cx);
                 }
-                let row = row
-                    .hover(move |style| style.bg(theme.menu_hover).text_color(theme.ink))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.select_dropdown(kind, index, cx);
-                    }));
-                popup = popup.child(row);
+            }));
+        let mut root=div().relative().flex_shrink_0().w(px(width)).h(px(32.)).child(trigger);
+        if open {
+            let height=menu_height(options.len());
+            let mut popup=v_flex().id(("menu",kind.index())).occlude().w(px(width)).overflow_y_scroll()
+                .p(px(3.)).gap(px(1.)).rounded(px(8.)).bg(theme.menu_bg).border_1().border_color(theme.stroke)
+                .shadow(vec![shadow(6.,18.,rgba(0x00000066))]);
+            for (index,option) in options.into_iter().enumerate() {
+                let selected=index==selected_index;
+                let highlight=index==self.dropdown_cursor && !selected;
+                popup=popup.child(h_flex().id(("option",index)).flex_shrink_0().w_full().h(px(34.)).px(px(6.)).gap(px(8.)).rounded(px(4.))
+                    .cursor_pointer().bg(if selected {theme.control_checked} else if highlight {theme.hover_strong} else {theme.transparent})
+                    .when(!selected, |r|r.hover(move|s|s.bg(theme.hover)).active(move|s|s.bg(theme.press)))
+                    .child(div().w(px(3.)).h(px(16.)).rounded(px(2.)).bg(if selected {theme.accent} else {theme.transparent}))
+                    .child(txt(option,12.5,theme.ink,FontWeight::NORMAL))
+                    .on_mouse_down(MouseButton::Left,|_,w,cx| {w.prevent_default();cx.stop_propagation();})
+                    .on_click(cx.listener(move |this,_,window,cx| {
+                        if this.open_dropdown==Some(kind) {this.select_dropdown(kind,index,cx);this.dropdown_focus[kind.index()].focus(window,cx);}
+                        cx.stop_propagation();
+                    })));
             }
-            root = root.child(popup);
+            // Anchor using the final size, so a menu near the bottom never flips mid-animation.
+            let menu = div().w(px(width)).h(px(height)).child(popup.with_animation(("menu-open", self.dropdown_epoch),
+                Animation::new(Duration::from_millis(167)).with_easing(cubic_bezier(0.1,0.9,0.2,1.)).with_max_fps(TARGET_FPS as f32),
+                move |el,t| el.h(px(height*t))));
+            root=root.child(div().absolute().left_0().top_0().child(deferred(anchored()
+                .position_mode(AnchoredPositionMode::Local)
+                .attach(Bounds::new(Point::default(),size(px(width),px(32.))),Anchor::BottomLeft)
+                .offset(point(px(0.),px(4.))).snap_to_window_with_margin(px(8.)).child(menu)).with_priority(2)));
         }
         root.into_any_element()
+    }
+
+    fn open_menu(&mut self, kind:DropdownKind, selected:usize, window:&mut Window, cx:&mut Context<Self>) {
+        self.open_dropdown=Some(kind);
+        self.dropdown_epoch=self.dropdown_epoch.wrapping_add(1);
+        self.dropdown_cursor=selected;
+        self.dropdown_focus[kind.index()].focus(window,cx);
+        cx.notify();
+    }
+
+    fn menu_key(&mut self, event:&KeyDownEvent, window:&mut Window, cx:&mut Context<Self>) {
+        let Some(kind)=self.open_dropdown else {return};
+        let count=kind.len();
+        match event.keystroke.key.as_str() {
+            "up" => self.dropdown_cursor=(self.dropdown_cursor+count-1)%count,
+            "down" => self.dropdown_cursor=(self.dropdown_cursor+1)%count,
+            "home" => self.dropdown_cursor=0,
+            "end" => self.dropdown_cursor=count-1,
+            "enter" | "space" => self.select_dropdown(kind,self.dropdown_cursor,cx),
+            "escape" => self.open_dropdown=None,
+            "tab" => { self.open_dropdown=None; cx.notify(); return; },
+            _=>return,
+        }
+        if self.open_dropdown.is_none() {self.dropdown_focus[kind.index()].focus(window,cx);}
+        window.prevent_default();
+        cx.stop_propagation();
+        cx.notify();
     }
 
     fn filtered_indices(&self) -> Vec<usize> {
@@ -1372,11 +1388,11 @@ impl AppView {
     fn render_header(&self, theme: Palette, cx: &mut Context<Self>) -> AnyElement {
         let busy = self.running || self.scanning;
         h_flex()
-            .items_end()
+            .items_end().gap(px(16.)).flex_shrink_0()
             .justify_between()
             .child(
                 v_flex()
-                    .gap(px(2.))
+                    .min_w(px(0.)).gap(px(3.))
                     .child(txt("Kugo 音乐转换工坊", 24., theme.ink, FontWeight::BOLD))
                     .child(txt(
                         "原生解密 · 转码 MP3 / FLAC / WAV · QQ 音乐标签与封面补全",
@@ -1390,35 +1406,28 @@ impl AppView {
                     .items_center()
                     .gap(px(8.))
                     .child(
-                        Button::new("pick-folder")
-                            .primary()
-                            .icon(IconName::FolderOpen)
-                            .label("选择文件夹")
-                            .disabled(busy)
-                            .on_click(cx.listener(|this, _, _, cx| this.pick_folder(cx))),
+                        button(theme,"pick-folder","选择文件夹", Some(IconName::FolderOpen), ActionStyle::Primary, busy)
+                 .on_click(cx.listener(|this, _, _, cx| this.pick_folder(cx))),
                     )
                     .child(
-                        Button::new("pick-files")
-                            .outline()
-                            .icon(IconName::FileMusic)
-                            .label("添加文件")
-                            .disabled(busy)
-                            .on_click(cx.listener(|this, _, _, cx| this.pick_files(cx))),
+                        button(theme,"pick-files","添加文件", Some(IconName::FileMusic), ActionStyle::Normal, busy)
+                 .on_click(cx.listener(|this, _, _, cx| this.pick_files(cx))),
                     )
                     .child(
-                        Button::new("clear-files")
-                            .ghost()
-                            .icon(IconName::Trash)
-                            .label("清空")
-                            .disabled(busy || self.files.is_empty())
-                            .on_click(cx.listener(|this, _, _, cx| this.clear_files(cx))),
+                        button(theme,"clear-files","清空", Some(IconName::Trash), ActionStyle::Ghost, busy || self.files.is_empty())
+                 .on_click(cx.listener(|this, _, _, cx| this.clear_files(cx))),
                     ),
             )
             .into_any_element()
     }
 
-    fn render_vitals(&self, theme: Palette) -> AnyElement {
+    fn render_vitals(&mut self, theme: Palette) -> AnyElement {
         let (total, done, pending, skipped, failed) = self.counts();
+        let values = [total,done,pending,skipped,failed];
+        for (index,value) in values.into_iter().enumerate() {
+            if self.metric_values[index]!=value {self.metric_epochs[index]=self.metric_epochs[index].wrapping_add(1);}
+        }
+        self.metric_values=values;
         v_flex()
             .w_full()
             .gap(px(6.))
@@ -1427,17 +1436,17 @@ impl AppView {
                     .w_full()
                     .gap(px(6.))
                     .items_stretch()
-                    .child(metric_card(theme, "文件总数", total.to_string(), "个", theme.cyan))
-                    .child(metric_card(theme, "已完成", done.to_string(), "个", theme.green))
-                    .child(metric_card(theme, "待处理", pending.to_string(), "个", theme.violet)),
+                    .child(metric_card(theme,self.metric_epochs[0], "文件总数", total.to_string(), "个", theme.cyan))
+                    .child(metric_card(theme,self.metric_epochs[1], "已完成", done.to_string(), "个", theme.green))
+                    .child(metric_card(theme,self.metric_epochs[2], "待处理", pending.to_string(), "个", theme.violet)),
             )
             .child(
                 h_flex()
                     .w_full()
                     .gap(px(6.))
                     .items_stretch()
-                    .child(metric_card(theme, "已跳过", skipped.to_string(), "个", theme.amber))
-                    .child(metric_card(theme, "失败", failed.to_string(), "个", theme.pink)),
+                    .child(metric_card(theme,self.metric_epochs[3], "已跳过", skipped.to_string(), "个", theme.amber))
+                    .child(metric_card(theme,self.metric_epochs[4], "失败", failed.to_string(), "个", theme.pink)),
             )
             .into_any_element()
     }
@@ -1448,7 +1457,7 @@ impl AppView {
         let some_checked = self.files.iter().any(|f| f.checked);
         let (total, _, _, _, _) = self.counts();
 
-        let header = h_flex()
+        let header = h_flex().flex_shrink_0()
             .px(px(16.))
             .py(px(12.))
             .items_center()
@@ -1465,21 +1474,21 @@ impl AppView {
             )
             .child(
                 div()
-                    .w(px(230.))
-                    .child(Input::new(&self.filter_input).w_full()),
+                    .w(px(230.)).flex_shrink_0()
+                    .child(Input::new(&self.filter_input).aria_label("筛选曲目").h(px(32.)).w_full()),
             );
 
-        let columns = h_flex()
+        let columns = h_flex().flex_shrink_0()
             .px(px(16.))
             .py(px(7.))
             .gap(px(12.))
             .items_center()
             .child(
-                div().w(px(22.)).flex().items_center().child(
+                div().w(px(22.)).flex_shrink_0().flex().items_center().child(
                     Checkbox::new("select-all")
                         .checked(all_checked)
                         .indeterminate(some_checked && !all_checked)
-                        .accessibility_label("全选曲目")
+                        .accessibility_label("全选全部文件，包括筛选外的曲目").tooltip("全选全部文件（包括筛选外的曲目）").disabled(self.files.is_empty())
                         .on_change(cx.listener(|this, checked, _, cx| {
                             for f in &mut this.files {
                                 f.checked = *checked;
@@ -1490,25 +1499,17 @@ impl AppView {
             )
             .child(div().flex_1().min_w(px(0.)).child(txt("文件", 11., theme.faint, FontWeight::MEDIUM)))
             .child(div().flex_1().min_w(px(0.)).child(txt("匹配结果", 11., theme.faint, FontWeight::MEDIUM)))
-            .child(div().w(px(96.)).child(txt("状态", 11., theme.faint, FontWeight::MEDIUM)));
+            .child(div().w(px(96.)).flex_shrink_0().child(txt("状态", 11., theme.faint, FontWeight::MEDIUM)));
 
         let body: AnyElement = if indices.is_empty() {
             self.render_empty(theme)
         } else {
-            let rows: Vec<AnyElement> = indices
-                .iter()
-                .map(|&idx| {
-                    let entry = self.files[idx].clone();
-                    self.render_row(idx, entry, theme, self.selected == Some(idx), cx)
-                })
-                .collect();
-            v_flex()
-                .id("track-list")
-                .flex_1()
-                .min_h(px(0.))
-                .overflow_y_scroll()
-                .children(rows)
-                .into_any_element()
+            uniform_list("track-list",indices.len(),cx.processor(move|view,range:std::ops::Range<usize>,_,cx| {
+                indices[range].iter().filter_map(|&idx| {
+                    let entry=view.files.get(idx)?;
+                    Some(view.render_row(idx,entry,theme,view.selected==Some(idx),cx))
+                }).collect::<Vec<_>>()
+            })).flex_1().min_h(px(0.)).w_full().into_any_element()
         };
 
         v_flex()
@@ -1530,21 +1531,20 @@ impl AppView {
         let (title, subtitle) = if self.files.is_empty() {
             (
                 "还没有曲目",
-                "点击「选择文件夹」或「添加文件」，也可以在大厅里输入路径",
+                "选择文件夹、添加文件，或将音频拖入窗口",
             )
         } else {
-            ("没有匹配的曲目", "换一个筛选关键词试试")
+            ("没有匹配的曲目", if self.filter.trim().is_empty() {"切换左侧筛选条件试试"} else {"换一个关键词或调整左侧筛选条件"})
         };
         v_flex()
             .flex_1()
             .min_h(px(0.))
             .items_center()
             .justify_center()
-            .gap(px(10.))
+            .gap(px(9.))
             .child(
                 div()
-                    .w(px(64.))
-                    .h(px(64.))
+                    .size(px(62.))
                     .rounded(px(20.))
                     .bg(theme.accent.opacity(0.12))
                     .flex()
@@ -1553,14 +1553,14 @@ impl AppView {
                     .child(Icon::new(IconName::Music4).text_color(theme.accent).size_8()),
             )
             .child(txt(title, 15., theme.ink, FontWeight::SEMIBOLD))
-            .child(txt(subtitle, 12., theme.faint, FontWeight::NORMAL))
+            .child(txt(subtitle, 11.5, theme.faint, FontWeight::NORMAL))
             .into_any_element()
     }
 
     fn render_row(
         &self,
         idx: usize,
-        entry: FileEntry,
+        entry: &FileEntry,
         theme: Palette,
         is_selected: bool,
         cx: &mut Context<Self>,
@@ -1571,46 +1571,16 @@ impl AppView {
             .and_then(|e| e.to_str())
             .unwrap_or("")
             .to_uppercase();
-        let file_col = v_flex()
-            .flex_1()
-            .min_w(px(0.))
-            .gap(px(2.))
-            .child(txt(
-                entry.name.clone(),
-                13.,
-                theme.ink,
-                FontWeight::MEDIUM,
-            ))
-            .child(txt(
-                format!("{ext} · 本地文件"),
-                11.,
-                theme.faint,
-                FontWeight::NORMAL,
-            ));
-
-        let match_col: AnyElement = match &entry.meta {
-            Some(meta) => v_flex()
-                .flex_1()
-                .min_w(px(0.))
-                .gap(px(2.))
-                .child(txt(meta.title.clone(), 13., theme.ink, FontWeight::NORMAL))
-                .child(txt(
-                    format!("{} · {}", meta.artist_text(), meta.album),
-                    11.,
-                    theme.muted,
-                    FontWeight::NORMAL,
-                ))
-                .into_any_element(),
-            None => div()
-                .flex_1()
-                .min_w(px(0.))
-                .child(txt("等待匹配", 12., theme.faint, FontWeight::NORMAL))
-                .into_any_element(),
+        let column=||v_flex().flex_1().min_w(px(0.)).overflow_hidden().gap(px(2.));
+        let file_col = column().id("file")
+            .child(txt(entry.name.clone(),13.,theme.ink,FontWeight::MEDIUM).truncate())
+            .child(txt(format!("{ext} · 本地文件"),10.5,theme.faint,FontWeight::NORMAL).truncate());
+        let match_col=match &entry.meta {
+            Some(meta)=>column().child(txt(meta.title.clone(),13.,theme.ink,FontWeight::NORMAL).truncate())
+                .child(txt(format!("{} · {}",meta.artist_text(),meta.album),10.5,theme.muted,FontWeight::NORMAL).truncate()),
+            None=>column().child(txt("等待匹配",12.,theme.faint,FontWeight::NORMAL)),
         };
-
-        let (color, label, icon) = status_style(entry.state, theme);
-        let (done, _, _, _, _) = self.counts();
-        let _ = done;
+        let (color,label,icon)=status_style(entry.state,theme);
         let hover_bg = if is_selected {
             theme.selected
         } else {
@@ -1623,7 +1593,7 @@ impl AppView {
         };
 
         h_flex()
-            .id(SharedString::from(format!("row-{idx}")))
+            .id(("row",idx)).flex_shrink_0().h(px(54.))
             .w_full()
             .px(px(16.))
             .py(px(9.))
@@ -1637,11 +1607,12 @@ impl AppView {
                 cx.notify();
             }))
             .child(
-                div().w(px(22.)).flex().items_center().child(
+                div().w(px(22.)).flex_shrink_0().flex().items_center().child(
                     Checkbox::new(SharedString::from(format!("check-{idx}")))
                         .checked(entry.checked)
-                        .accessibility_label("选择曲目")
+                        .accessibility_label(format!("选择曲目 {}", entry.name))
                         .on_change(cx.listener(move |this, checked, _, cx| {
+                            cx.stop_propagation();
                             if let Some(f) = this.files.get_mut(idx) {
                                 f.checked = *checked;
                             }
@@ -1652,14 +1623,14 @@ impl AppView {
             .child(file_col)
             .child(match_col)
             .child(
-                div()
-                    .w(px(96.))
+                h_flex()
+                    .w(px(96.)).flex_shrink_0()
                     .child(
                         h_flex()
                             .items_center()
-                            .gap(px(5.))
-                            .child(Icon::new(icon).text_color(color))
-                            .child(txt(label, 12., color, FontWeight::MEDIUM)),
+                            .gap(px(5.)).rounded_full().bg(color.opacity(0.14)).px(px(7.)).py(px(1.5))
+                            .child(Icon::new(icon).with_size(px(14.)).text_color(color))
+                            .child(txt(label, 10., color, FontWeight::MEDIUM)),
                     ),
             )
             .into_any_element()
@@ -1672,8 +1643,7 @@ impl AppView {
         cx: &mut Context<Self>,
         mode: RightPanelMode,
     ) -> AnyElement {
-        let (total, done, pending, skipped, failed) = self.counts();
-        let _ = (total, done, skipped, failed);
+
         let busy = self.running || self.scanning;
         let has_pending_checked = self
             .files
@@ -1681,18 +1651,17 @@ impl AppView {
             .any(|f| f.checked && f.state != ItemState::Done);
         let ratio = if self.batch_total > 0 {
             (self.batch_done as f32 / self.batch_total as f32).clamp(0., 1.)
-        } else if pending == 0 && self.files.is_empty() {
-            0.0
+
         } else {
             0.0
         };
-        let ratio = motion_transition(
+        let ratio = if mode==RightPanelMode::Appearance { ratio } else {motion_transition(
             "batch-progress-ratio",
             ratio,
             Transition::new(Duration::from_millis(220)).ease(cubic_bezier(0.33, 0.0, 0.1, 1.0)),
             window,
             cx,
-        );
+        )};
 
         let mut sections: Vec<AnyElement> = Vec::new();
         if mode == RightPanelMode::Conversion {
@@ -1702,192 +1671,52 @@ impl AppView {
         }
 
         if mode == RightPanelMode::Appearance {
-            let mut theme_cards: Vec<AnyElement> = Vec::new();
+            let mut cards=h_flex().gap(px(10.)).items_center();
             for preference in ThemePreference::ALL {
-                let selected = self.theme_preference == preference;
-                let card = v_flex()
-                    .id(SharedString::from(format!("theme-card-{}", preference.index())))
-                    .w(px(158.))
-                    .h(px(108.))
-                    .p(px(5.))
-                    .gap(px(4.))
-                    .rounded(px(8.))
-                    .bg(theme.card_alt)
-                    .border_2()
-                    .border_color(if selected { theme.accent } else { theme.stroke })
-                    .cursor_pointer()
-                    .child(theme_preview_thumbnail(preference, self.accent))
-                    .child(
-                        div()
-                            .flex_1()
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .child(txt(
-                                preference.label(),
-                                12.,
-                                if selected { theme.ink } else { theme.muted },
-                                if selected { FontWeight::SEMIBOLD } else { FontWeight::NORMAL },
-                            )),
-                    )
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.set_theme_preference(preference, cx);
-                    }));
-                theme_cards.push(card.into_any_element());
+                let selected=self.theme_preference==preference;
+                cards=cards.child(gpui_kit::base::Button::new(("theme-card",preference.index()))
+                    .accessibility_label(preference.label()).aria_selected(selected)
+                    .flex_col().flex_shrink_0().p(px(6.)).gap(px(6.)).rounded(px(10.)).border_2()
+                    .border_color(if selected {theme.accent} else {theme.transparent})
+                    .bg(if selected {theme.selected} else {theme.transparent})
+                    .when(!selected,|b|b.hover(move|s|s.bg(theme.hover)).active(move|s|s.bg(theme.press)))
+                    .cursor_pointer().focus_visible(move |s|focus_ring(s,theme))
+                    .child(theme_preview_thumbnail(preference,self.accent))
+                    .child(h_flex().items_center().gap(px(6.))
+                        .when(selected,|r|r.child(Icon::new(IconName::Check).with_size(px(14.)).text_color(theme.accent)))
+                        .child(txt(preference.label(),12.5,if selected {theme.ink} else {theme.muted},FontWeight::MEDIUM)))
+                    .on_click(cx.listener(move |this,_,_,cx|this.set_theme_preference(preference,cx))));
             }
-
-            let mut swatches: Vec<AnyElement> = Vec::new();
-            for (index, choice) in AccentChoice::ALL.into_iter().enumerate() {
-                let selected = choice == self.accent;
-                swatches.push(
-                    div()
-                        .id(SharedString::from(format!("accent-choice-{index}")))
-                        .w(px(26.))
-                        .h(px(26.))
-                        .rounded_full()
-                        .border_2()
-                        .border_color(if selected { theme.ink } else { theme.transparent })
-                        .bg(choice.swatch(self.dark))
-                        .cursor_pointer()
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.accent = choice;
-                            apply_component_accent(this.dark, choice, this.font_choice, cx);
-                            cx.notify();
-                        }))
-                        .into_any_element(),
-                );
+            let mut swatches=h_flex().items_center().gap(px(6.));
+            for (index,choice) in AccentChoice::ALL.into_iter().enumerate() {
+                let selected=choice==self.accent;
+                let color=choice.swatch(self.dark);
+                swatches=swatches.child(gpui_kit::base::Button::new(("swatch",index))
+                    .accessibility_label(choice.label()).aria_selected(selected)
+                    .size(px(38.)).rounded_full().border_2().border_color(if selected {theme.ink} else {theme.transparent})
+                    .cursor_pointer().hover(move |s|s.bg(theme.hover)).focus_visible(move|s|focus_ring(s,theme))
+                    .child(h_flex().size(px(26.)).items_center().justify_center().rounded_full().border_1()
+                        .border_color(rgba(0xffffff3a)).bg(color)
+                        .when(selected,|d|d.child(Icon::new(IconName::Check).with_size(px(16.)).text_color(on_accent(color)))))
+                    .on_click(cx.listener(move |this,_,_,cx| {
+                        this.accent=choice;
+                        apply_component_accent(this.dark,choice,this.font_choice,cx);
+                        cx.notify();
+                    })));
             }
-            let divider = || div().w_full().h(px(1.)).bg(theme.stroke).into_any_element();
-            sections.push(section_title("主题和颜色", IconName::Palette, theme));
-            sections.push(
-                v_flex()
-                    .gap(px(14.))
-                    .rounded(px(10.))
-                    .bg(theme.card_alt)
-                    .border_1()
-                    .border_color(theme.stroke)
-                    .p(px(16.))
-                    .child(
-                        v_flex()
-                            .gap(px(8.))
-                            .child(
-                                h_flex()
-                                    .justify_between()
-                                    .items_center()
-                                    .child(txt("主题", 13., theme.ink, FontWeight::NORMAL))
-                                    .child(txt(
-                                        self.theme_preference.label(),
-                                        11.,
-                                        theme.faint,
-                                        FontWeight::NORMAL,
-                                    )),
-                            )
-                            .child(h_flex().items_center().gap(px(10.)).children(theme_cards)),
-                    )
-                    .child(divider())
-                    .child(
-                        h_flex()
-                            .justify_between()
-                            .items_center()
-                            .child(
-                                v_flex()
-                                    .gap(px(2.))
-                                    .child(txt("主题模式", 13., theme.ink, FontWeight::NORMAL))
-                                    .child(txt(
-                                        "选择浅色、深色，或自动跟随 Windows 系统模式",
-                                        11.,
-                                        theme.faint,
-                                        FontWeight::NORMAL,
-                                    )),
-                            )
-                            .child(self.render_dropdown(theme, DropdownKind::Theme, 150.0, busy, cx)),
-                    )
-                    .child(divider())
-                    .child(
-                        v_flex()
-                            .gap(px(10.))
-                            .child(
-                                h_flex()
-                                    .justify_between()
-                                    .items_end()
-                                    .child(
-                                        v_flex()
-                                            .gap(px(2.))
-                                            .child(txt("强调色", 13., theme.ink, FontWeight::NORMAL))
-                                            .child(txt(
-                                                "选中项、焦点和按钮",
-                                                11.,
-                                                theme.faint,
-                                                FontWeight::NORMAL,
-                                            )),
-                                    )
-                                    .child(txt(
-                                        self.accent.label(),
-                                        11.,
-                                        theme.faint,
-                                        FontWeight::NORMAL,
-                                    )),
-                            )
-                            .child(h_flex().items_center().gap(px(8.)).children(swatches)),
-                    )
-                    .into_any_element(),
-            );
-
-            sections.push(txt("背景", 12., theme.muted, FontWeight::SEMIBOLD).into_any_element());
-            sections.push(
-                v_flex()
-                    .rounded(px(10.))
-                    .bg(theme.card_alt)
-                    .border_1()
-                    .border_color(theme.stroke)
-                    .p(px(16.))
-                    .child(
-                        h_flex()
-                            .justify_between()
-                            .items_center()
-                            .child(
-                                v_flex()
-                                    .gap(px(2.))
-                                    .child(txt("背景质感", 13., theme.ink, FontWeight::NORMAL))
-                                    .child(txt(
-                                        "纯色不透明表面，或带渐变底纹的半透明亚克力表面",
-                                        11.,
-                                        theme.faint,
-                                        FontWeight::NORMAL,
-                                    )),
-                            )
-                            .child(self.render_dropdown(theme, DropdownKind::Backdrop, 176.0, busy, cx)),
-                    )
-                    .into_any_element(),
-            );
-
-            sections.push(txt("字体", 12., theme.muted, FontWeight::SEMIBOLD).into_any_element());
-            sections.push(
-                v_flex()
-                    .rounded(px(10.))
-                    .bg(theme.card_alt)
-                    .border_1()
-                    .border_color(theme.stroke)
-                    .p(px(16.))
-                    .child(
-                        h_flex()
-                            .justify_between()
-                            .items_center()
-                            .child(
-                                v_flex()
-                                    .gap(px(2.))
-                                    .child(txt("字体", 13., theme.ink, FontWeight::NORMAL))
-                                    .child(txt(
-                                        "界面与控件使用的字体",
-                                        11.,
-                                        theme.faint,
-                                        FontWeight::NORMAL,
-                                    )),
-                            )
-                            .child(self.render_dropdown(theme, DropdownKind::Font, 200.0, busy, cx)),
-                    )
-                    .into_any_element(),
-            );
+            let divider=||div().w_full().h(px(1.)).bg(theme.stroke);
+            sections.push(group_card(theme)
+                .child(section_title("主题和颜色",IconName::Palette,theme))
+                .child(setting_row("主题",None,txt(self.theme_preference.label(),11.,theme.faint,FontWeight::NORMAL),theme))
+                .child(cards).child(divider())
+                .child(setting_row("主题模式",Some("选择浅色、深色，或自动跟随 Windows 系统模式"),self.render_dropdown(theme,DropdownKind::Theme,150.,busy,cx),theme))
+                .child(divider())
+                .child(setting_row("强调色",Some("选中项、焦点和按钮"),txt(self.accent.label(),11.,theme.faint,FontWeight::NORMAL),theme))
+                .child(swatches).into_any_element());
+            sections.push(group_card(theme).child(txt("背景",14.,theme.ink,FontWeight::SEMIBOLD))
+                .child(setting_row("背景质感",Some("纯色不透明表面，或带渐变底纹的半透明亚克力表面"),self.render_dropdown(theme,DropdownKind::Backdrop,176.,busy,cx),theme)).into_any_element());
+            sections.push(group_card(theme).child(txt("字体",14.,theme.ink,FontWeight::SEMIBOLD))
+                .child(setting_row("字体",Some("界面与控件使用的字体"),self.render_dropdown(theme,DropdownKind::Font,200.,busy,cx),theme)).into_any_element());
         }
 
         if mode == RightPanelMode::Conversion {
@@ -1895,7 +1724,7 @@ impl AppView {
             h_flex()
                 .justify_between()
                 .items_center()
-                .child(txt("输出格式", 13., theme.ink, FontWeight::NORMAL))
+                .gap(px(20.)).child(txt("输出格式", 13., theme.ink, FontWeight::MEDIUM))
                 .child(self.render_dropdown(theme, DropdownKind::Format, 190.0, busy, cx))
                 .into_any_element(),
         );
@@ -1904,7 +1733,7 @@ impl AppView {
                 h_flex()
                     .justify_between()
                     .items_center()
-                    .child(txt("MP3 音质（VBR）", 13., theme.ink, FontWeight::NORMAL))
+                    .gap(px(20.)).child(txt("MP3 音质（VBR）", 13., theme.ink, FontWeight::MEDIUM))
                     .child(self.render_dropdown(theme, DropdownKind::Quality, 136.0, busy, cx))
                     .into_any_element(),
             );
@@ -1918,7 +1747,7 @@ impl AppView {
         sections.push(
             v_flex()
                 .gap(px(6.))
-                .child(txt("输出目录", 12., theme.muted, FontWeight::MEDIUM))
+                .child(txt("输出目录", 13., theme.ink, FontWeight::MEDIUM))
                 .child(
                     h_flex()
                         .gap(px(6.))
@@ -1928,23 +1757,15 @@ impl AppView {
                                 .flex_1()
                                 .min_w(px(0.))
                                 .overflow_hidden()
-                                .child(txt(output_label, 11., theme.muted, FontWeight::NORMAL)),
+                                .child(txt(output_label, 11., theme.muted, FontWeight::NORMAL).font_family("Cascadia Mono").truncate()),
                         )
                         .child(
-                            Button::new("pick-output-dir")
-                                .outline()
-                                .small()
-                                .label("选择…")
-                                .disabled(busy)
-                                .on_click(cx.listener(|this, _, _, cx| this.pick_output_dir(cx))),
+                            small_button(theme,"pick-output-dir","选择…", ActionStyle::Normal, busy)
+                 .on_click(cx.listener(|this, _, _, cx| this.pick_output_dir(cx))),
                         )
                         .child(
-                            Button::new("reset-output-dir")
-                                .ghost()
-                                .small()
-                                .label("默认")
-                                .disabled(busy || self.output_dir.is_none())
-                                .on_click(cx.listener(|this, _, _, cx| {
+                            small_button(theme,"reset-output-dir","默认", ActionStyle::Ghost, busy || self.output_dir.is_none())
+                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.output_dir = None;
                                     this.push_log("输出目录恢复为源文件所在目录");
                                     cx.notify();
@@ -1953,114 +1774,48 @@ impl AppView {
                 )
                 .into_any_element(),
         );
-        sections.push(txt("添加路径到队列", 12., theme.muted, FontWeight::MEDIUM).into_any_element());
+        sections.push(txt("添加路径到队列", 13., theme.ink, FontWeight::MEDIUM).into_any_element());
         sections.push(
             h_flex()
                 .gap(px(8.))
                 .items_center()
-                .child(div().flex_1().min_w(px(0.)).child(Input::new(&self.path_input).w_full()))
+                .child(div().flex_1().min_w(px(0.)).child(Input::new(&self.path_input).aria_label("音乐文件或文件夹路径").h(px(32.)).w_full().disabled(busy)))
                 .child(
-                    Button::new("add-typed")
-                        .outline()
-                        .small()
-                        .label("添加")
-                        .disabled(busy)
-                        .on_click(cx.listener(|this, _, _, cx| this.add_typed_path(cx))),
+                    small_button(theme,"add-typed","添加", ActionStyle::Normal, busy)
+                 .on_click(cx.listener(|this, _, _, cx| this.add_typed_path(cx))),
                 )
                 .into_any_element(),
         );
 
-        sections.push(
-            h_flex()
-                .justify_between()
-                .items_center()
-                .child(txt("包含子文件夹", 13., theme.ink, FontWeight::NORMAL))
-                .child(
-                    Switch::new("opt-recursive")
-                        .checked(self.include_subfolders)
-                        .disabled(busy)
-                        .on_change(cx.listener(|this, checked, _, cx| {
-                            this.include_subfolders = *checked;
-                            cx.notify();
-                        })),
-                )
-                .into_any_element(),
-        );
-        sections.push(
-            h_flex()
-                .justify_between()
-                .items_center()
-                .child(txt("QQ 音乐标签与封面补全", 13., theme.ink, FontWeight::NORMAL))
-                .child(
-                    Switch::new("opt-metadata")
-                        .checked(self.complete_metadata)
-                        .disabled(busy)
-                        .on_change(cx.listener(|this, checked, _, cx| {
-                            this.complete_metadata = *checked;
-                            cx.notify();
-                        })),
-                )
-                .into_any_element(),
-        );
-        sections.push(
-            h_flex()
-                .justify_between()
-                .items_center()
-                .child(txt("写入专辑封面", 13., theme.ink, FontWeight::NORMAL))
-                .child(
-                    Switch::new("opt-cover")
-                        .checked(self.write_cover)
-                        .disabled(busy || !self.complete_metadata)
-                        .on_change(cx.listener(|this, checked, _, cx| {
-                            this.write_cover = *checked;
-                            cx.notify();
-                        })),
-                )
-                .into_any_element(),
-        );
-        sections.push(
-            h_flex()
-                .justify_between()
-                .items_center()
-                .child(txt("仅预览，不写入/不转码", 13., theme.ink, FontWeight::NORMAL))
-                .child(
-                    Switch::new("opt-dry-run")
-                        .checked(self.dry_run)
-                        .disabled(busy)
-                        .on_change(cx.listener(|this, checked, _, cx| {
-                            this.dry_run = *checked;
-                            cx.notify();
-                        })),
-                )
-                .into_any_element(),
-        );
+
+        sections.push(switch_row("opt-recursive", "包含子文件夹", self.include_subfolders,busy,theme,window,cx,|v,b|v.include_subfolders=b));
+        sections.push(switch_row("opt-metadata", "QQ 音乐标签与封面补全", self.complete_metadata,busy,theme,window,cx,|v,b|v.complete_metadata=b));
+        sections.push(switch_row("opt-cover", "写入专辑封面", self.write_cover,busy || !self.complete_metadata,theme,window,cx,|v,b|v.write_cover=b));
+        sections.push(switch_row("opt-dry-run", "仅预览，不写入/不转码", self.dry_run,busy,theme,window,cx,|v,b|v.dry_run=b));
+        let options=std::mem::take(&mut sections);
+        sections.push(group_card(theme).children(options).into_any_element());
         }
 
         if mode != RightPanelMode::Appearance {
         let mut actions = h_flex().gap(px(8.)).items_center().child(
             div().flex_1().child(
-                Button::new("start-batch")
-                    .primary()
-                    .icon(IconName::Play)
-                    .label(if self.running { "正在处理…" } else if self.dry_run { "开始预览" } else { "开始转换" })
-                    .disabled(self.running || self.scanning || !has_pending_checked)
-                    .w_full()
-                    .on_click(cx.listener(|this, _, _, cx| this.start_batch(cx))),
+                button(theme,"start-batch",if self.running { "正在处理…" } else if self.dry_run { "开始预览" } else { "开始转换" }, Some(if self.running { IconName::LoaderCircle } else { IconName::Play }), ActionStyle::Primary, busy || !has_pending_checked).w_full()
+                 .on_click(cx.listener(|this, _, _, cx| this.start_batch(cx))),
             ),
         );
         if self.running {
             actions = actions.child(
-                Button::new("stop-batch")
-                    .danger()
-                    .outline()
-                    .icon(IconName::SquareStop)
-                    .label(if self.stop_requested { "停止中" } else { "停止" })
-                    .disabled(self.stop_requested)
-                    .on_click(cx.listener(|this, _, _, cx| this.stop_batch(cx))),
+                button(theme,"stop-batch",if self.stop_requested { "停止中" } else { "停止" }, Some(IconName::SquareStop), ActionStyle::Stop, self.stop_requested)
+                 .on_click(cx.listener(|this, _, _, cx| this.stop_batch(cx))),
             );
         }
         sections.push(actions.into_any_element());
 
+        if self.scanning {
+            sections.push(h_flex().gap(px(8.)).items_center()
+                .child(gpui_kit::component::spinner::Spinner::new().with_size(px(16.)).color(theme.accent.into()))
+                .child(txt("正在扫描",12.,theme.muted,FontWeight::MEDIUM)).into_any_element());
+        } else {
         sections.push(
             v_flex()
                 .gap(px(6.))
@@ -2079,32 +1834,37 @@ impl AppView {
                 .child(
                     div()
                         .w_full()
-                        .h(px(6.))
-                        .rounded_full()
+                        .h(px(7.)).overflow_hidden()
+                        .rounded_full().border_1().border_color(theme.stroke)
                         .bg(theme.input)
                         .child(
                             div()
                                 .h_full()
                                 .w(relative(ratio))
                                 .rounded_full()
-                                .bg(if self.running { theme.accent } else { theme.green }),
+                                .bg(if self.stop_requested {theme.amber} else if self.running { theme.accent } else { theme.green }),
                         ),
                 )
                 .into_any_element(),
         );
-        sections.push(txt(self.status.clone(), 11., theme.faint, FontWeight::NORMAL).into_any_element());
+        }
+        if mode==RightPanelMode::Conversion {sections.push(txt(self.status.clone(),11.,theme.muted,FontWeight::NORMAL).w_full().into_any_element());}
         }
 
+        // Keep the batch controls reachable even when the selected track has a long title.
+        let mut pinned=Vec::new();
         if mode == RightPanelMode::QueueDetails {
+        pinned=std::mem::take(&mut sections);
+        sections.push(txt(self.status.clone(),11.,theme.muted,FontWeight::NORMAL).w_full().into_any_element());
         // Selected track details.
         let selected_entry = self.selected.and_then(|i| self.files.get(i)).cloned();
         let mut detail = v_flex()
-            .gap(px(8.))
-            .rounded(px(8.))
+            .gap(px(5.))
+            .rounded(px(10.))
             .bg(theme.card_alt)
             .border_1()
             .border_color(theme.stroke)
-            .p(px(13.));
+            .p(px(12.));
         if let Some(entry) = selected_entry {
             let title = entry
                 .meta
@@ -2136,12 +1896,13 @@ impl AppView {
                             .flex_1()
                             .min_w(px(0.))
                             .gap(px(2.))
-                            .child(txt(title, 14., theme.ink, FontWeight::SEMIBOLD))
+                            .child(txt(title, 14., theme.ink, FontWeight::SEMIBOLD).w_full())
                             .child(txt(subtitle, 11., theme.muted, FontWeight::NORMAL)),
                     ),
             );
             if let Some(meta) = entry.meta.as_ref() {
                 let mut lines: Vec<AnyElement> = Vec::new();
+                lines.push(detail_line("文件", &entry.name, theme));
                 lines.push(detail_line("专辑", &meta.album, theme));
                 let track_year = match (meta.track, meta.year.as_str()) {
                     (t, y) if t > 0 && !y.is_empty() => format!("第 {t} 首 · {y}"),
@@ -2156,7 +1917,7 @@ impl AppView {
                 lines.push(detail_line("SongMID", &meta.song_mid, theme));
                 detail = detail.child(v_flex().gap(px(5.)).children(lines));
             }
-            detail = detail.child(txt(entry.message.clone(), 11., theme.faint, FontWeight::NORMAL));
+            detail = detail.child(txt(entry.message.clone(), 11., if matches!(entry.state,ItemState::Failed|ItemState::Skipped) {status_style(entry.state,theme).0} else {theme.faint}, FontWeight::NORMAL).w_full());
         } else {
             detail = detail
                 .child(txt("曲目详情", 13., theme.ink, FontWeight::SEMIBOLD))
@@ -2167,7 +1928,7 @@ impl AppView {
         sections.push(
             v_flex()
                 .gap(px(5.))
-                .rounded(px(8.))
+                .rounded(px(10.))
                 .bg(theme.card_alt)
                 .border_1()
                 .border_color(theme.stroke)
@@ -2188,7 +1949,10 @@ impl AppView {
         sections.push(self.render_vitals(theme));
         }
 
-        let _ = self.logs.len();
+        if mode==RightPanelMode::Conversion {
+            let status=sections.split_off(1);
+            sections.push(group_card(theme).children(status).into_any_element());
+        }
 
         let panel = if mode == RightPanelMode::QueueDetails {
             v_flex().w(px(336.)).flex_shrink_0()
@@ -2197,167 +1961,81 @@ impl AppView {
         };
         panel
             .max_w(px(840.))
-            .h_full()
-            .min_h(px(0.))
-            .rounded(px(8.))
-            .bg(theme.card)
-            .border_1()
-            .border_color(theme.stroke)
+            .min_h(px(0.)).rounded(px(8.))
+            .when(mode==RightPanelMode::QueueDetails,|p|p.h_full().bg(theme.card).border_1().border_color(theme.stroke))
             .p(px(18.))
             .gap(px(11.))
+            .children(pinned)
             .child(
                 v_flex()
                     .id(if mode == RightPanelMode::QueueDetails { "details-scroll" } else { "settings-scroll" })
                     .flex_1()
                     .min_h(px(0.))
-                    .overflow_y_scroll()
-                    .gap(px(11.))
-                    .children(sections),
+                    .overflow_y_scroll().gap(px(if mode==RightPanelMode::QueueDetails {11.} else {14.}))
+                    .children(sections.into_iter().map(|section|div().w_full().flex_shrink_0().child(section))),
             )
             .into_any_element()
     }
 
-    /// WinUI NavigationView-inspired rail on the left edge. The selected item
-    /// uses a sliding accent pill + marker animated on a 250 ms Fluent move
-    /// curve, capped at 180 fps by GPUI's animation engine.
-    fn render_rail(
-        &mut self,
-        theme: Palette,
-        _window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let selected_index = self.selected_rail_index();
-        let target_y = rail_indicator_top(selected_index);
-        let from_y = if self.view_epoch == 0 {
-            target_y
-        } else {
-            self.rail_indicator_from
-        };
-        let marker_h = 18.0f32;
-        let pill_from = from_y;
-        let pill_to = target_y;
-        let marker_from = from_y + (RAIL_ITEM_H - marker_h) * 0.5;
-        let marker_to = target_y + (RAIL_ITEM_H - marker_h) * 0.5;
-        let curve = || cubic_bezier(0.33, 0.0, 0.1, 1.0);
-        let pill = div()
-            .absolute()
-            .left(px(0.))
-            .right(px(0.))
-            .top(px(pill_from))
-            .h(px(RAIL_ITEM_H))
-            .rounded(px(6.))
-            .bg(theme.selected);
-        let pill: AnyElement = if self.view_epoch == 0 {
-            pill.into_any_element()
-        } else {
-            pill.with_animation(
-                ("rail-pill", self.view_epoch),
-                Animation::new(Duration::from_millis(250))
-                    .with_easing(curve())
-                    .with_max_fps(TARGET_FPS as f32),
-                move |el, delta| el.top(px(pill_from + (pill_to - pill_from) * delta)),
-            )
-            .into_any_element()
-        };
-        let marker = div()
-            .absolute()
-            .left(px(0.))
-            .top(px(marker_from))
-            .w(px(3.))
-            .h(px(marker_h))
-            .rounded(px(2.))
-            .bg(theme.accent);
-        let marker: AnyElement = if self.view_epoch == 0 {
-            marker.into_any_element()
-        } else {
-            marker
-                .with_animation(
-                    ("rail-marker", self.view_epoch),
-                    Animation::new(Duration::from_millis(250))
-                        .with_easing(curve())
-                        .with_max_fps(TARGET_FPS as f32),
-                    move |el, delta| el.top(px(marker_from + (marker_to - marker_from) * delta)),
-                )
-                .into_any_element()
-        };
-        let mut items: Vec<AnyElement> = Vec::new();
-        for filter in QueueFilter::ITEMS {
-            let selected = filter == self.queue_filter;
-            let fg = if selected { theme.ink } else { theme.muted };
-            let icon_color = if selected { theme.accent } else { theme.faint };
-            let icon_element: AnyElement = if filter == QueueFilter::All {
-                grid_icon(icon_color, 16.0)
-            } else {
-                Icon::new(filter.icon()).size_4().text_color(icon_color).into_any_element()
-            };
-            items.push(
-                div()
-                    .id(SharedString::from(format!("queue-filter-{}", filter.index())))
-                    .w_full()
-                    .h(px(RAIL_ITEM_H))
-                    .rounded(px(6.))
-                    .flex()
-                    .flex_row()
-                    .items_center()
-                    .gap(px(10.))
-                    .px(px(12.))
-                    .cursor_pointer()
-                    .child(icon_element)
-                    .child(txt(
-                        filter.label(),
-                        12.,
-                        fg,
-                        if selected { FontWeight::SEMIBOLD } else { FontWeight::NORMAL },
-                    ))
-                    .hover(move |style| style.bg(theme.hover))
-                    .on_click(cx.listener(move |this, _, _, cx| this.set_queue_filter(filter, cx)))
-                    .into_any_element(),
-            );
+    fn begin_view_change(&mut self, cx:&App) {
+        self.view_epoch=self.view_epoch.wrapping_add(1);
+        self.enter=if cx.reduce_motion() {Entrance::Rest} else {Entrance::Pending};
+        if !cx.reduce_motion() {
+            self.rail_motion.select(self.selected_rail_index(), Instant::now());
         }
-        items.push(
-            div()
-                .w_full()
-                .h(px(RAIL_SETTINGS_LABEL_H))
-                .px(px(10.))
-                .flex()
-                .items_center()
-                .child(txt("设置", 10., theme.faint, FontWeight::SEMIBOLD))
-                .into_any_element(),
-        );
-        for page in SettingsPage::ALL {
-            let selected = self.settings_page == Some(page);
-            let fg = if selected { theme.ink } else { theme.muted };
-            let icon_color = if selected { theme.accent } else { theme.faint };
-            let icon_element: AnyElement = if page == SettingsPage::Conversion {
-                sliders_icon(icon_color, 16.0)
-            } else {
-                Icon::new(page.icon()).size_4().text_color(icon_color).into_any_element()
-            };
-            items.push(
-                div()
-                    .id(SharedString::from(format!("settings-nav-{}", page.index())))
-                    .w_full()
-                    .h(px(RAIL_ITEM_H))
-                    .rounded(px(6.))
-                    .flex()
-                    .flex_row()
-                    .items_center()
-                    .gap(px(10.))
-                    .px(px(12.))
-                    .cursor_pointer()
-                    .child(icon_element)
-                    .child(txt(
-                        page.label(),
-                        12.,
-                        fg,
-                        if selected { FontWeight::SEMIBOLD } else { FontWeight::NORMAL },
-                    ))
-                    .hover(move |style| style.bg(theme.hover))
-                    .on_click(cx.listener(move |this, _, _, cx| this.set_settings_page(page, cx)))
-                    .into_any_element(),
-            );
-        }
+    }
 
+    fn render_rail(&mut self,theme:Palette,cx:&mut Context<Self>) -> AnyElement {
+        let target=self.selected_rail_index();
+        let (frame, pulses) = self.rail_motion.sample(target, Instant::now());
+        // Share a single capped frame request across the indicator and all icons.
+        if self.rail_motion.running() && self.rail_wake.is_none() {
+            self.rail_wake = Some(cx.spawn(async move |this, cx| {
+                cx.background_executor().timer(FRAME_INTERVAL).await;
+                let _ = this.update(cx, |this, cx| {
+                    this.rail_wake = None;
+                    cx.notify();
+                });
+            }));
+        }
+        let track = {
+            let face=div().absolute().left_0().right_0().top(px(frame.y)).h(px(RAIL_ITEM_H))
+                .rounded(px(6.)).bg(theme.control_checked).border_1().border_color(theme.stroke)
+                .when(theme.control_checked.a==1.,|d|d.shadow(vec![shadow(1.,2.,rgba(0x00000014))]))
+                .child(div().absolute().left_0().top(px(10.)).w(px(3.)).h(px(18.)).rounded(px(2.)).bg(theme.accent));
+            let mut rows=v_flex().w_full().gap(px(RAIL_ITEM_GAP));
+            for (index,pulse) in pulses.into_iter().enumerate() {
+                if index==RAIL_QUEUE_ITEMS {
+                    rows=rows.child(h_flex().h(px(RAIL_SETTINGS_LABEL_H)).px(px(14.)).items_center()
+                        .child(txt("设置",11.,theme.faint,FontWeight::MEDIUM)));
+                }
+                let (label,icon)=if let Some(filter)=QueueFilter::ITEMS.get(index) {
+                    (filter.label(),filter.icon())
+                } else {
+                    let page=SettingsPage::ALL[index-RAIL_QUEUE_ITEMS]; (page.label(),page.icon())
+                };
+                let selected=index==target;
+                let weight=frame.weights[index];
+                let button=gpui_kit::base::Button::new(("nav",index)).track_focus(&self.rail_focus[index]).accessibility_label(label).aria_selected(selected)
+                    .w_full().h(px(RAIL_ITEM_H)).rounded(px(6.)).justify_start().gap(px(10.)).px(px(14.)).cursor_pointer()
+                    .focus_visible(move |s|focus_ring(s,theme))
+                    .hover(move|s|s.bg(if selected {theme.hover_strong} else {theme.hover})).active(move|s|s.bg(theme.press))
+                    .child(nav_icon(icon,pulse,mix(theme.faint,theme.accent,weight)))
+                    .child(txt(label,13.,mix(theme.muted,theme.ink,weight),FontWeight::MEDIUM))
+                    .on_hover(cx.listener(move |this, over: &bool, _, cx| {
+                        if *over && !cx.reduce_motion() {
+                            this.rail_motion.pulse(index, Instant::now());
+                            cx.notify();
+                        }
+                    }))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        if let Some(filter)=QueueFilter::ITEMS.get(index) {this.set_queue_filter(*filter,cx);}
+                        else {this.set_settings_page(SettingsPage::ALL[index-RAIL_QUEUE_ITEMS],cx);}
+                    }));
+                rows=rows.child(button);
+            }
+            div().relative().w_full().h(px(rail_items_height())).flex_shrink_0().child(face).child(rows)
+        };
         v_flex()
             .w(px(176.))
             .flex_shrink_0()
@@ -2377,32 +2055,16 @@ impl AppView {
                     .px(px(10.))
                     .child(txt("菜单", 11., theme.muted, FontWeight::SEMIBOLD)),
             )
-            .child(
-                div()
-                    .relative()
-                    .w_full()
-                    .h(px(rail_items_height()))
-                    .flex_shrink_0()
-                    .child(pill)
-                    .child(marker)
-                    .child(
-                        v_flex()
-                            .w_full()
-                            .gap(px(RAIL_ITEM_GAP))
-                            .children(items),
-                    ),
-            )
+            .child(track)
             .child(div().flex_1())
             .into_any_element()
     }
 
     fn render_statusbar(&self, theme: Palette) -> AnyElement {
-        let state_label = if self.running {
+        let state_label = if self.stop_requested { "正在停止" } else if self.running {
             "正在处理"
         } else if self.scanning {
             "正在扫描"
-        } else if self.stop_requested {
-            "正在停止"
         } else {
             "本地就绪"
         };
@@ -2412,7 +2074,7 @@ impl AppView {
             theme.green
         };
         h_flex()
-            .h(px(30.))
+            .h(px(30.)).flex_shrink_0()
             .px(px(18.))
             .items_center()
             .justify_between()
@@ -2447,10 +2109,25 @@ impl Render for AppView {
         let theme = Palette::for_mode(self.dark)
             .with_accent(self.dark, self.accent)
             .with_backdrop(self.backdrop);
+        if self.scanning || self.running { self.open_dropdown=None; }
+        if cx.reduce_motion() || !window.is_window_active() {
+            self.enter=Entrance::Rest;
+            self.rail_motion = RailMotion::at(self.selected_rail_index());
+            self.rail_wake = None;
+        } else if self.enter==Entrance::Pending {
+            let epoch=self.view_epoch;
+            self.enter=Entrance::Waiting;
+            cx.on_next_frame(window, move |this,window,cx| {
+                if this.view_epoch==epoch && this.enter==Entrance::Waiting {
+                    this.enter=if window.is_window_active() && !cx.reduce_motion() { Entrance::Playing } else { Entrance::Rest };
+                    cx.notify();
+                }
+            });
+        }
         let root_bg = self.backdrop.background(self.dark, theme.bg);
         let titlebar = self.render_titlebar(theme);
         let header = self.render_header(theme, cx);
-        let rail = self.render_rail(theme, window, cx);
+        let rail = self.render_rail(theme, cx);
         let statusbar = self.render_statusbar(theme);
         let content: AnyElement = if let Some(page) = self.settings_page {
             let mode = match page {
@@ -2484,8 +2161,8 @@ impl Render for AppView {
                 )
                 .child(
                     v_flex()
-                        .gap(px(2.))
-                        .child(txt(page.label(), 26., theme.ink, FontWeight::BOLD))
+                        .gap(px(3.))
+                        .child(txt(page.label(), 24., theme.ink, FontWeight::BOLD))
                         .child(txt(subtitle, 12., theme.muted, FontWeight::NORMAL)),
                 );
             let page_header = h_flex()
@@ -2494,11 +2171,8 @@ impl Render for AppView {
                 .child(heading)
                 .when(page == SettingsPage::Appearance, |row| {
                     row.child(
-                        Button::new("reset-appearance")
-                            .outline()
-                            .small()
-                            .label("重置此页")
-                            .on_click(cx.listener(|this, _, _, cx| this.reset_appearance(cx))),
+                        small_button(theme,"reset-appearance","重置此页", ActionStyle::Normal, false)
+                 .on_click(cx.listener(|this, _, _, cx| this.reset_appearance(cx))),
                     )
                 });
             let page_view = v_flex()
@@ -2506,47 +2180,25 @@ impl Render for AppView {
                 .min_w(px(0.))
                 .min_h(px(0.))
                 .max_w(px(860.))
-                .gap(px(12.))
+                .gap(px(14.))
                 .child(page_header)
-                .child(panel)
-                .with_animation(
-                    ("settings-page-enter", self.view_epoch),
-                    Animation::new(Duration::from_millis(220))
-                        .with_easing(cubic_bezier(0.33, 1.0, 0.68, 1.0))
-                        .with_max_fps(TARGET_FPS as f32),
-                    |el, delta| {
-                        el.relative()
-                            .opacity(0.35 + 0.65 * delta)
-                            .top(px((1.0 - delta) * 8.0))
-                    },
-                );
-            page_view.into_any_element()
+                .child(panel);
+            self.enter.decorate(page_view, self.view_epoch)
         } else {
             let list = self.render_list(theme, window, cx);
             let details =
                 self.render_right_panel(theme, window, cx, RightPanelMode::QueueDetails);
-            let animated_list = v_flex()
+            let list_view = v_flex()
                 .flex_1()
                 .min_w(px(0.))
                 .min_h(px(0.))
-                .child(list)
-                .with_animation(
-                    ("queue-view-enter", self.view_epoch),
-                    Animation::new(Duration::from_millis(220))
-                        .with_easing(cubic_bezier(0.33, 1.0, 0.68, 1.0))
-                        .with_max_fps(TARGET_FPS as f32),
-                    |el, delta| {
-                        el.relative()
-                            .opacity(0.35 + 0.65 * delta)
-                            .top(px((1.0 - delta) * 8.0))
-                    },
-                );
+                .child(list);
             h_flex()
                 .flex_1()
                 .min_h(px(0.))
                 .gap(px(14.))
                 .items_stretch()
-                .child(animated_list)
+                .child(self.enter.decorate(list_view, self.view_epoch))
                 .child(details)
                 .into_any_element()
         };
@@ -2556,7 +2208,7 @@ impl Render for AppView {
             .flex()
             .flex_col()
             .size_full()
-            .bg(root_bg)
+            .relative().bg(root_bg)
             .text_color(theme.ink)
             .font_family(self.font_choice.family())
             .on_drop(cx.listener(Self::accept_dropped_files))
@@ -2581,6 +2233,16 @@ impl Render for AppView {
                     ),
             )
             .child(statusbar)
+            .when(self.open_dropdown.is_some(), |root| root.capture_key_down(cx.listener(Self::menu_key))
+                .child(div().absolute().inset_0().occlude()
+                    .on_scroll(|_,_,cx|cx.stop_propagation())
+                    .on_mouse_down(MouseButton::Left,cx.listener(|this,_,window,cx| {
+                        this.open_dropdown=None;
+                        this.dropdown_closed_at=Some(Instant::now());
+                        window.prevent_default();
+                        cx.stop_propagation();
+                        cx.notify();
+                    }))))
     }
 }
 
@@ -2588,65 +2250,44 @@ impl Render for AppView {
 // Small element helpers
 // ---------------------------------------------------------------------------
 
+#[track_caller]
 fn txt(text: impl Into<SharedString>, size: f32, color: Rgba, weight: FontWeight) -> Label {
     Label::new(text.into())
         .text_size(px(size))
+        .line_height(px((size*1.45).round()))
         .text_color(color)
         .font_weight(weight)
 }
 
 /// Miniature window preview for the three appearance theme cards.
 fn theme_preview_thumbnail(preference: ThemePreference, accent: AccentChoice) -> AnyElement {
-    let light_bg = rgb(0xf3f3f3);
-    let dark_bg = rgb(0x202020);
-    let (left_bg, right_bg, panel, ink, accent_color) = match preference {
-        ThemePreference::Light => (
-            light_bg,
-            light_bg,
-            rgb(0xffffff),
-            rgb(0x1a1a1a),
-            accent.colors(false).0,
-        ),
-        ThemePreference::Dark => (
-            dark_bg,
-            dark_bg,
-            rgb(0x2b2b2b),
-            rgb(0xffffff),
-            accent.colors(true).0,
-        ),
-        ThemePreference::System => (
-            light_bg,
-            dark_bg,
-            rgb(0x2b2b2b),
-            rgb(0xffffff),
-            accent.colors(true).0,
-        ),
-    };
-    div()
-        .w_full()
-        .h(px(66.))
+    let dark=preference!=ThemePreference::Light;
+    let palette=Palette::for_mode(dark).with_accent(dark,accent);
+    let left_bg=if preference==ThemePreference::System {Palette::for_mode(false).bg} else {palette.bg};
+    let (right_bg,panel,ink,accent_color)=(palette.bg,palette.card,palette.ink,palette.accent);
+    div().w(px(144.)).h(px(84.)).flex_shrink_0()
         .relative()
         .overflow_hidden()
-        .rounded(px(5.))
+        .rounded(px(8.))
         .border_1()
-        .border_color(rgba(0x00000024))
+        .border_color(palette.stroke)
         .child(
             h_flex()
                 .size_full()
-                .child(div().flex_1().h_full().bg(left_bg))
-                .child(div().flex_1().h_full().bg(right_bg)),
+                .child(div().flex_1().h_full().rounded_l(px(7.)).bg(left_bg))
+                .child(div().flex_1().h_full().rounded_r(px(7.)).bg(right_bg)),
         )
         .child(
             div()
                 .absolute()
-                .left(px(42.))
-                .top(px(11.))
+                .left(px(34.))
+                .top(px(19.))
                 .w(px(74.))
                 .h(px(44.))
                 .rounded(px(4.))
                 .bg(panel)
                 .border_1()
-                .border_color(rgba(0x00000024))
+                .border_color(palette.stroke)
                 .flex()
                 .gap(px(5.))
                 .p(px(4.))
@@ -2776,27 +2417,25 @@ fn pill(text: &str, color: Rgba) -> AnyElement {
         .into_any_element()
 }
 
-fn section_title(text: &str, icon: IconName, theme: Palette) -> AnyElement {
-    h_flex()
+fn section_title(text: &'static str, icon: IconName, theme: Palette) -> AnyElement {
+    h_flex().id(text)
         .items_center()
         .gap(px(8.))
         .child(Icon::new(icon).text_color(theme.accent))
-        .child(txt(text.to_string(), 15., theme.ink, FontWeight::SEMIBOLD))
+        .child(txt(text.to_string(), 14., theme.ink, FontWeight::SEMIBOLD))
         .into_any_element()
 }
 
-fn detail_line(label: &str, value: &str, theme: Palette) -> AnyElement {
-    h_flex()
-        .justify_between()
-        .items_center()
-        .gap(px(10.))
-        .child(txt(label.to_string(), 11., theme.faint, FontWeight::NORMAL))
+fn detail_line(label: &'static str, value: &str, theme: Palette) -> AnyElement {
+    h_flex().id(label)
+        .items_start().gap(px(12.))
+        .child(txt(label.to_string(), 11., theme.faint, FontWeight::NORMAL).w(px(66.)).flex_shrink_0())
         .child(txt(
             if value.is_empty() { "—" } else { value }.to_string(),
             11.,
             theme.muted,
             FontWeight::MEDIUM,
-        ))
+        ).flex_1().min_w(px(0.)))
         .into_any_element()
 }
 
@@ -2812,17 +2451,17 @@ fn status_style(state: ItemState, theme: Palette) -> (Rgba, &'static str, IconNa
 }
 
 fn metric_card(
-    theme: Palette,
+    theme: Palette,epoch:usize,
     label: &'static str,
     value: String,
     unit: &'static str,
     color: Rgba,
 ) -> AnyElement {
-    div()
+    div().id(label)
         .flex_1()
         .min_w(px(0.))
         .h(px(58.))
-        .rounded(px(6.))
+        .rounded(px(12.))
         .bg(theme.card_alt)
         .border_1()
         .border_color(theme.stroke)
@@ -2834,7 +2473,7 @@ fn metric_card(
         .child(
             h_flex()
                 .items_center()
-                .gap(px(5.))
+                .gap(px(7.))
                 .child(dot(color))
                 .child(txt(label, 10., theme.muted, FontWeight::MEDIUM)),
         )
@@ -2848,7 +2487,8 @@ fn metric_card(
                         .line_height(px(21.))
                         .font_weight(FontWeight::BOLD)
                         .text_color(theme.ink)
-                        .child(value),
+                        .child(value).with_animation(("metric",epoch),Animation::new(Duration::from_millis(167)).with_easing(cubic_bezier(0.1,0.9,0.2,1.)).with_max_fps(TARGET_FPS as f32),
+                            move |el,t| {let t=if epoch==0 {1.}else{t};el.relative().top(px((1.-t)*4.)).opacity(0.35+0.65*t)}),
                 )
                 .child(
                     div()
@@ -3066,7 +2706,7 @@ fn main() {
     }
 
     application()
-        .with_assets(assets::Assets)
+        .with_assets(assets::AllAssets)
         .run(|cx| {
             init(cx);
             Theme::change(ThemeMode::Dark, None, cx);
@@ -3101,9 +2741,43 @@ mod ui_motion_tests {
     use super::{
         AccentChoice, FRAME_INTERVAL, ItemState, Palette, QueueFilter, RAIL_ITEM_GAP,
         RAIL_ITEM_H, RAIL_QUEUE_ITEMS, RAIL_SETTINGS_LABEL_H, TARGET_FPS, rail_indicator_top,
-        rail_items_height,
+        RailMotion, rail_items_height,
     };
-    use std::time::Duration;
+    use std::time::{Duration, Instant};
+
+    #[test]
+    fn rapid_navigation_preserves_active_pulses_and_leaves_finished_icons_idle() {
+        let start = Instant::now();
+        let at = |ms| start + Duration::from_millis(ms);
+        let mut rail = RailMotion::at(0);
+        rail.pulse(4, start);
+        let (_, hover) = rail.sample(0, at(60));
+        assert!(hover[4] > 0.9);
+        rail.select(4, at(60));
+        assert_eq!(rail.sample(4, at(60)).1, hover);
+
+        for (old, new, ms) in [(4, 5, 110), (5, 6, 160), (6, 5, 200)] {
+            let (before, icons) = rail.sample(old, at(ms));
+            rail.select(new, at(ms));
+            let (after, next_icons) = rail.sample(new, at(ms));
+            assert_eq!(after.y, before.y);
+            assert_eq!(after.weights, before.weights);
+            assert_eq!(next_icons, icons);
+        }
+
+        let (pose, icons) = rail.sample(5, at(460));
+        assert_eq!(pose.y, rail_indicator_top(5));
+        assert_eq!(icons[4], 0.);
+        assert_eq!(icons[5], 0.);
+        assert!(icons[6] > 0.);
+        assert_eq!(rail.sample(5, at(620)).1, [0.; 7]);
+        assert!(!rail.running());
+
+        rail.select(0, at(700));
+        let (_, icons) = rail.sample(0, at(760));
+        assert!(icons[0] > 0.);
+        assert_eq!(icons[1..], [0.; 6]);
+    }
 
     #[test]
     fn left_menu_filters_match_queue_states() {
@@ -3151,3 +2825,6 @@ mod ui_motion_tests {
         }
     }
 }
+#[cfg(test)]
+#[path="../target/ui_probe.rs"]
+mod ui_probe;

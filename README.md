@@ -27,8 +27,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -FfmpegPath C:\p
 GitHub Actions 工作流为 [`.github/workflows/build-windows.yml`](.github/workflows/build-windows.yml)。推送 `v*` 标签会自动测试、构建并发布 Release；**Release 只包含便携版** `KugoStudio-<tag>-windows-x64-portable.zip`、便携 ZIP 的 `MD5SUMS.txt` 和 `SHA256SUMS.txt`，不发布安装器。Release 说明中附带 ZIP 的 MD5/SHA-256 与 ZIP 内文件 MD5 列表。
 
 ```powershell
-git tag v0.7.0
-git push origin v0.7.0
+git tag v0.7.1
+git push origin v0.7.1
 ```
 
 也可在 **Actions → Build Windows Release → Run workflow** 手动触发；普通 push/PR/手动触发只上传便携包 artifact，不发布 Release。
