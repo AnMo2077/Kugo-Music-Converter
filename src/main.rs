@@ -2825,6 +2825,3 @@ mod ui_motion_tests {
         }
     }
 }
-#[cfg(test)]
-#[path="../target/ui_probe.rs"]
-mod ui_probe;
