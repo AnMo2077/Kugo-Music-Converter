@@ -36,21 +36,39 @@ jobs:
           workspaces: ". -> target"
           cache-on-failure: true
 
-      - name: Install FFmpeg
+      - name: Install FFmpeg (static build)
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          choco install ffmpeg -y --no-progress
-          $ffmpeg = (Get-Command ffmpeg -ErrorAction SilentlyContinue).Source
-          if (-not $ffmpeg) {
-            $ffmpeg = (Get-ChildItem "C:\ProgramData\chocolatey" -Recurse -Filter ffmpeg.exe -ErrorAction SilentlyContinue |
-              Select-Object -First 1).FullName
+          # 必须是单文件静态构建：Chocolatey 的 ffmpeg.exe 只是转发 shim，
+          # 单独复制进发行包后会找不到真实目标，静默退出码 1 且 stderr 为空。
+          $zip = Join-Path $env:RUNNER_TEMP "ffmpeg-static.zip"
+          $dest = Join-Path $env:RUNNER_TEMP "ffmpeg-static"
+          Remove-Item $dest -Recurse -Force -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force -Path $dest | Out-Null
+          $sources = @(
+            "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip",
+            "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip"
+          )
+          $downloaded = $false
+          foreach ($url in $sources) {
+            try {
+              Invoke-WebRequest -Uri $url -OutFile $zip -UseBasicParsing -TimeoutSec 600
+              Expand-Archive -Path $zip -DestinationPath $dest -Force
+              $downloaded = $true
+              break
+            } catch {
+              Write-Warning "FFmpeg download failed: $url -> $($_.Exception.Message)"
+            }
           }
-          if (-not $ffmpeg -or -not (Test-Path $ffmpeg)) {
-            throw "FFmpeg installation did not produce ffmpeg.exe"
-          }
+          if (-not $downloaded) { throw "Could not download a static FFmpeg build" }
+          $ffmpeg = (Get-ChildItem $dest -Recurse -Filter ffmpeg.exe | Select-Object -First 1).FullName
+          if (-not $ffmpeg) { throw "Downloaded archive contains no ffmpeg.exe" }
+          & $ffmpeg -hide_banner -version | Select-Object -First 1
+          if ($LASTEXITCODE -ne 0) { throw "Downloaded ffmpeg.exe is not runnable" }
+          $encoders = & $ffmpeg -hide_banner -encoders 2>&1 | Out-String
+          if ($encoders -notmatch "libmp3lame") { throw "Downloaded ffmpeg.exe lacks libmp3lame" }
           "KUGO_FFMPEG=$ffmpeg" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-          & $ffmpeg -version | Select-Object -First 2
 
       - name: Locate Windows SDK fxc.exe
         shell: pwsh
@@ -106,6 +124,19 @@ jobs:
           }
           Get-Content "dist/MD5SUMS.txt"
           Get-ChildItem dist | Select-Object Name, Length
+
+      - name: Verify bundled FFmpeg works standalone
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $ffmpeg = Join-Path (Get-Location) "dist/ffmpeg.exe"
+          $size = (Get-Item $ffmpeg).Length
+          if ($size -lt 10MB) { throw "dist/ffmpeg.exe is only $size bytes; it is not a static build" }
+          & $ffmpeg -hide_banner -version | Select-Object -First 1
+          if ($LASTEXITCODE -ne 0) { throw "dist/ffmpeg.exe cannot run" }
+          $encoders = & $ffmpeg -hide_banner -encoders 2>&1 | Out-String
+          if ($encoders -notmatch "libmp3lame") { throw "dist/ffmpeg.exe lacks libmp3lame" }
+          Write-Host "Bundled FFmpeg verified ($size bytes)"
 
       - name: Create portable-only package
         shell: pwsh

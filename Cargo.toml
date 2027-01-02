@@ -1,6 +1,6 @@
 [package]
 name = "kugo-music-converter"
-version = "0.8.0"
+version = "0.8.1"
 edition = "2024"
 description = "Kugo Music Converter — 原生音频解密/转码与 QQ 音乐元数据补全（Rust + GPUI Kit）"
 license = "GPL-3.0-or-later"
