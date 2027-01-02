@@ -42,11 +42,13 @@ jobs:
           $ErrorActionPreference = "Stop"
           # 必须是单文件静态构建：Chocolatey 的 ffmpeg.exe 只是转发 shim，
           # 单独复制进发行包后会找不到真实目标，静默退出码 1 且 stderr 为空。
+          # 固定到版本化包，保证 FFMPEG-SOURCE.md 记录的文件哈希与实际发布一致。
           $zip = Join-Path $env:RUNNER_TEMP "ffmpeg-static.zip"
           $dest = Join-Path $env:RUNNER_TEMP "ffmpeg-static"
           Remove-Item $dest -Recurse -Force -ErrorAction SilentlyContinue
           New-Item -ItemType Directory -Force -Path $dest | Out-Null
           $sources = @(
+            "https://www.gyan.dev/ffmpeg/builds/packages/ffmpeg-9.1-essentials_build.zip",
             "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip",
             "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip"
           )
@@ -64,9 +66,15 @@ jobs:
           if (-not $downloaded) { throw "Could not download a static FFmpeg build" }
           $ffmpeg = (Get-ChildItem $dest -Recurse -Filter ffmpeg.exe | Select-Object -First 1).FullName
           if (-not $ffmpeg) { throw "Downloaded archive contains no ffmpeg.exe" }
-          & $ffmpeg -hide_banner -version | Select-Object -First 1
-          if ($LASTEXITCODE -ne 0) { throw "Downloaded ffmpeg.exe is not runnable" }
-          $encoders = & $ffmpeg -hide_banner -encoders 2>&1 | Out-String
+          # 不要把原生程序输出直接接给 Select-Object -First，它会在拿到首行后掐断管道，
+          # 导致进程被提前终止、$LASTEXITCODE 失真。先完整捕获再截取。
+          $versionOut = (& $ffmpeg -hide_banner -version) -join "`n"
+          $versionExit = $LASTEXITCODE
+          Write-Host (($versionOut -split "`n")[0])
+          if ($versionExit -ne 0) { throw "Downloaded ffmpeg.exe is not runnable (exit $versionExit)" }
+          $encoders = (& $ffmpeg -hide_banner -encoders) -join "`n"
+          $encodersExit = $LASTEXITCODE
+          if ($encodersExit -ne 0) { throw "ffmpeg -encoders failed (exit $encodersExit)" }
           if ($encoders -notmatch "libmp3lame") { throw "Downloaded ffmpeg.exe lacks libmp3lame" }
           "KUGO_FFMPEG=$ffmpeg" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
@@ -132,11 +140,14 @@ jobs:
           $ffmpeg = Join-Path (Get-Location) "dist/ffmpeg.exe"
           $size = (Get-Item $ffmpeg).Length
           if ($size -lt 10MB) { throw "dist/ffmpeg.exe is only $size bytes; it is not a static build" }
-          & $ffmpeg -hide_banner -version | Select-Object -First 1
-          if ($LASTEXITCODE -ne 0) { throw "dist/ffmpeg.exe cannot run" }
-          $encoders = & $ffmpeg -hide_banner -encoders 2>&1 | Out-String
+          $versionOut = (& $ffmpeg -hide_banner -version) -join "`n"
+          $versionExit = $LASTEXITCODE
+          Write-Host (($versionOut -split "`n")[0])
+          if ($versionExit -ne 0) { throw "dist/ffmpeg.exe cannot run (exit $versionExit)" }
+          $encoders = (& $ffmpeg -hide_banner -encoders) -join "`n"
+          if ($LASTEXITCODE -ne 0) { throw "dist/ffmpeg.exe -encoders failed (exit $LASTEXITCODE)" }
           if ($encoders -notmatch "libmp3lame") { throw "dist/ffmpeg.exe lacks libmp3lame" }
-          Write-Host "Bundled FFmpeg verified ($size bytes)"
+          Write-Host "Bundled FFmpeg verified: $size bytes"
 
       - name: Create portable-only package
         shell: pwsh
