@@ -12,6 +12,36 @@ pub(super) fn mix(a: Rgba, b: Rgba, t: f32) -> Rgba {
     Rgba { r: lerp(a.r,b.r), g: lerp(a.g,b.g), b: lerp(a.b,b.b), a: lerp(a.a,b.a) }
 }
 
+fn circle_point(center: Point<Pixels>, radius: f32, step: usize, steps: usize) -> Point<Pixels> {
+    let angle = std::f32::consts::TAU * step as f32 / steps as f32;
+    point(
+        center.x + px(radius * angle.cos()),
+        center.y + px(radius * angle.sin()),
+    )
+}
+
+/// 圆形揭示动画的圆盘（`stroke=None`）或圆环路径。
+pub(super) fn circle_path(center: Point<Pixels>, radius: f32, stroke: Option<Pixels>) -> Option<gpui_kit::Path> {
+    if radius <= 0.0 {
+        return None;
+    }
+    const STEPS: usize = 96;
+    let mut builder = match stroke {
+        Some(width) => PathBuilder::stroke(width),
+        None => PathBuilder::fill(),
+    };
+    for step in 0..=STEPS {
+        let at = circle_point(center, radius, step, STEPS);
+        if step == 0 {
+            builder.move_to(at);
+        } else {
+            builder.line_to(at);
+        }
+    }
+    builder.close();
+    builder.build().ok()
+}
+
 pub(super) fn focus_ring(style: StyleRefinement, theme: Palette) -> StyleRefinement {
     style.shadow(vec![BoxShadow { spread_radius: px(2.), ..shadow(0.,0.,theme.accent) }])
 }

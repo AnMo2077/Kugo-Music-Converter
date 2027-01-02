@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod config;
 mod convert;
 mod decrypt;
 mod meta;
@@ -45,12 +46,15 @@ const RAIL_ITEM_GAP: f32 = 4.0;
 const RAIL_ITEM_PAD: f32 = 0.0;
 const RAIL_SETTINGS_LABEL_H: f32 = 30.0;
 const RAIL_QUEUE_ITEMS: usize = 5;
+/// 右上角深浅色按钮的圆形揭示动画：先扩散，再淡出（时长参考 BiliDownloader）。
+const THEME_REVEAL_EXPAND_MS: u64 = 380;
+const THEME_REVEAL_FADE_MS: u64 = 180;
 
 // ---------------------------------------------------------------------------
 // WinUI/Fluent tokens: neutral Mica-like surfaces + user-selectable accent.
 // ---------------------------------------------------------------------------
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 enum AccentChoice {
     System,
     Teal,
@@ -120,7 +124,7 @@ impl AccentChoice {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 enum ThemePreference {
     Light,
     Dark,
@@ -147,7 +151,7 @@ impl ThemePreference {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 enum BackdropStyle {
     Solid,
     Acrylic,
@@ -187,7 +191,7 @@ impl BackdropStyle {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 enum FontChoice {
     System,
     SegoeUi,
@@ -512,6 +516,17 @@ impl DropdownKind {
     }
 }
 
+/// 深浅色切换的圆形揭示动画状态：扩散到整窗后真正换色，再淡出。
+#[derive(Clone, Copy)]
+struct ThemeReveal {
+    started: Instant,
+    origin: Point<Pixels>,
+    target_dark: bool,
+    target_bg: Rgba,
+    switched: bool,
+    fade_started: Option<Instant>,
+}
+
 fn rail_indicator_top(index: usize) -> f32 {
     if index < RAIL_QUEUE_ITEMS {
         RAIL_ITEM_PAD + index as f32 * (RAIL_ITEM_H + RAIL_ITEM_GAP)
@@ -564,6 +579,7 @@ struct AppView {
     batch_done: usize,
     queue_filter: QueueFilter,
     settings_page: Option<SettingsPage>,
+    theme_reveal: Option<ThemeReveal>,
     rail_motion: RailMotion,
     rail_wake: Option<Task<()>>,
     rail_focus: [FocusHandle; 7],
@@ -638,22 +654,24 @@ impl AppView {
         })
         .detach();
 
-        Self {
+        let saved = config::Settings::load().unwrap_or_default();
+        let mut view = Self {
             files: Vec::new(),
             selected: None,
+            // main() 先按深色启动；下面 apply_resolved_theme 会按已保存的偏好切换。
             dark: true,
-            theme_preference: ThemePreference::Dark,
+            theme_preference: saved.theme,
             system_dark,
-            accent: AccentChoice::System,
-            backdrop: BackdropStyle::Solid,
-            font_choice: FontChoice::System,
-            include_subfolders: true,
-            complete_metadata: true,
-            write_cover: true,
-            dry_run: false,
-            output_format: OutputFormat::Copy,
-            mp3_quality: 2,
-            output_dir: None,
+            accent: saved.accent,
+            backdrop: saved.backdrop,
+            font_choice: saved.font,
+            include_subfolders: saved.include_subfolders,
+            complete_metadata: saved.complete_metadata,
+            write_cover: saved.write_cover,
+            dry_run: saved.dry_run,
+            output_format: saved.output_format,
+            mp3_quality: saved.mp3_quality,
+            output_dir: saved.output_dir.map(PathBuf::from),
             running: false,
             scanning: false,
             stop_requested: false,
@@ -663,6 +681,7 @@ impl AppView {
             batch_done: 0,
             queue_filter: QueueFilter::All,
             settings_page: None,
+            theme_reveal: None,
             rail_motion: RailMotion::at(0),
             rail_wake: None,
             rail_focus:std::array::from_fn(|_|cx.focus_handle()),
@@ -682,13 +701,47 @@ impl AppView {
             _subscriptions: vec![filter_sub, appearance_sub,activation_sub],
             tx,
             rx,
-        }
+        };
+        // 让启动时套用已保存的主题、强调色与字体（未保存过时等同默认值）。
+        view.apply_resolved_theme(cx);
+        view
     }
 
     fn push_log(&mut self, message: impl Into<String>) {
         self.logs.insert(0, message.into());
         self.logs.truncate(5);
         self.status = self.logs[0].clone();
+    }
+
+    fn settings_snapshot(&self) -> config::Settings {
+        config::Settings {
+            theme: self.theme_preference,
+            accent: self.accent,
+            backdrop: self.backdrop,
+            font: self.font_choice,
+            include_subfolders: self.include_subfolders,
+            complete_metadata: self.complete_metadata,
+            write_cover: self.write_cover,
+            dry_run: self.dry_run,
+            output_format: self.output_format,
+            mp3_quality: self.mp3_quality,
+            output_dir: self.output_dir.as_ref().map(|p| p.display().to_string()),
+        }
+    }
+
+    /// 设置变更后立即落盘；失败只提示，不打断当前操作。
+    fn persist_settings(&mut self) {
+        if let Err(err) = self.settings_snapshot().save() {
+            self.push_log(format!("设置未能保存: {err}"));
+        }
+    }
+
+    fn save_settings(&mut self, cx: &mut Context<Self>) {
+        match self.settings_snapshot().save() {
+            Ok(()) => self.push_log(format!("配置已保存到 HKCU\\{}", config::REG_PATH)),
+            Err(err) => self.push_log(format!("保存配置失败: {err}")),
+        }
+        cx.notify();
     }
 
     fn drain_events(&mut self, cx: &mut Context<Self>) {
@@ -722,6 +775,7 @@ impl AppView {
                 UiEvent::PickedOutputDir(path) => {
                     self.output_dir = Some(path.clone());
                     self.push_log(format!("输出目录: {}", path.display()));
+                    self.persist_settings();
                 }
                 UiEvent::Batch(ev) => match ev {
                     BatchEvent::Item {
@@ -1113,6 +1167,71 @@ impl AppView {
     fn set_theme_preference(&mut self, preference: ThemePreference, cx: &mut Context<Self>) {
         self.theme_preference = preference;
         self.apply_resolved_theme(cx);
+        self.persist_settings();
+    }
+
+    fn set_accent(&mut self, accent: AccentChoice, cx: &mut Context<Self>) {
+        self.accent = accent;
+        apply_component_accent(self.dark, accent, self.font_choice, cx);
+        self.persist_settings();
+        cx.notify();
+    }
+
+    /// 直接切到指定深浅色（按钮切换与「跟随系统」之外的手动选择共用）。
+    fn set_theme_dark(&mut self, dark: bool, cx: &mut Context<Self>) {
+        self.theme_preference = if dark {
+            ThemePreference::Dark
+        } else {
+            ThemePreference::Light
+        };
+        self.apply_resolved_theme(cx);
+        self.persist_settings();
+    }
+
+    /// 右上角按钮的深浅色切换：从点击位置扩散一个圆盘铺满窗口，
+    /// 扩散完成后再真正换色并淡出（效果参考 BiliDownloader）。
+    fn toggle_theme(&mut self, origin: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
+        if self.theme_reveal.is_some() {
+            return;
+        }
+        let target_dark = !self.dark;
+        if cx.reduce_motion() {
+            self.set_theme_dark(target_dark, cx);
+            return;
+        }
+        let target = Palette::for_mode(target_dark)
+            .with_accent(target_dark, self.accent)
+            .with_backdrop(self.backdrop);
+        self.theme_reveal = Some(ThemeReveal {
+            started: Instant::now(),
+            origin,
+            target_dark,
+            target_bg: target.bg,
+            switched: false,
+            fade_started: None,
+        });
+        let entity = cx.weak_entity();
+        cx.spawn_in(window, async move |_, cx| {
+            cx.background_executor()
+                .timer(Duration::from_millis(THEME_REVEAL_EXPAND_MS))
+                .await;
+            let _ = entity.update_in(cx, |view, _window, cx| {
+                let target_dark = {
+                    let Some(reveal) = view.theme_reveal.as_mut() else {
+                        return;
+                    };
+                    if reveal.switched {
+                        return;
+                    }
+                    reveal.switched = true;
+                    reveal.fade_started = Some(Instant::now());
+                    reveal.target_dark
+                };
+                view.set_theme_dark(target_dark, cx);
+            });
+        })
+        .detach();
+        cx.notify();
     }
 
     fn reset_appearance(&mut self, cx: &mut Context<Self>) {
@@ -1122,6 +1241,7 @@ impl AppView {
         self.font_choice = FontChoice::System;
         self.open_dropdown = None;
         self.apply_resolved_theme(cx);
+        self.persist_settings();
         self.push_log("外观设置已重置");
     }
 
@@ -1165,6 +1285,7 @@ impl AppView {
         }
         self.open_dropdown = None;
         self.dropdown_closed_at = None;
+        self.persist_settings();
         cx.notify();
     }
 
@@ -1385,8 +1506,77 @@ impl AppView {
             .into_any_element()
     }
 
+    /// 深浅色切换时铺满窗口的圆形揭示层：扩张阶段画实心圆盘 + 强调色圆环，
+    /// 换色后按淡出进度收尾。GPUI 0.3 没有子树蒙版，这里直接用路径绘制。
+    fn render_theme_reveal(&self) -> Option<AnyElement> {
+        let reveal = self.theme_reveal?;
+        let (radius_ratio, fill_alpha, ring_alpha) = if reveal.switched {
+            let fade = reveal
+                .fade_started
+                .map(|started| {
+                    started.elapsed().as_secs_f32() / (THEME_REVEAL_FADE_MS as f32 / 1000.0)
+                })
+                .unwrap_or(0.0)
+                .clamp(0.0, 1.0);
+            (1.0, 1.0 - cubic_bezier(0.33, 1., 0.68, 1.)(fade), 0.0)
+        } else {
+            let expand = (reveal.started.elapsed().as_secs_f32()
+                / (THEME_REVEAL_EXPAND_MS as f32 / 1000.0))
+                .clamp(0.0, 1.0);
+            (cubic_bezier(0.4, 0.0, 0.2, 1.0)(expand), 1.0, 1.0)
+        };
+        if fill_alpha <= 0.001 {
+            return None;
+        }
+        let origin = reveal.origin;
+        let target_bg = reveal.target_bg;
+        let target_accent = self.accent.colors(reveal.target_dark).0;
+        let overlay = canvas(
+            |_, _, _| {},
+            move |bounds, _, window, _| {
+                let corners = [
+                    bounds.origin,
+                    point(bounds.origin.x + bounds.size.width, bounds.origin.y),
+                    point(bounds.origin.x, bounds.origin.y + bounds.size.height),
+                    point(
+                        bounds.origin.x + bounds.size.width,
+                        bounds.origin.y + bounds.size.height,
+                    ),
+                ];
+                let max_radius = corners
+                    .iter()
+                    .map(|corner| {
+                        let dx = f32::from(corner.x - origin.x);
+                        let dy = f32::from(corner.y - origin.y);
+                        (dx * dx + dy * dy).sqrt()
+                    })
+                    .fold(0.0, f32::max)
+                    + 8.0;
+                let radius = max_radius * radius_ratio.max(0.001);
+                if let Some(path) = circle_path(origin, radius, None) {
+                    window.paint_path(path, target_bg.opacity(fill_alpha));
+                }
+                if ring_alpha > 0.0 {
+                    if let Some(path) = circle_path(origin, radius, Some(px(10.))) {
+                        window.paint_path(path, target_accent.opacity(0.16 * ring_alpha));
+                    }
+                    if let Some(path) = circle_path(origin, radius, Some(px(2.))) {
+                        window.paint_path(path, target_accent.opacity(0.55 * ring_alpha));
+                    }
+                }
+            },
+        )
+        .absolute()
+        .top(px(0.))
+        .left(px(0.))
+        .size_full();
+        Some(overlay.into_any_element())
+    }
+
     fn render_header(&self, theme: Palette, cx: &mut Context<Self>) -> AnyElement {
         let busy = self.running || self.scanning;
+        let theme_tip = if self.dark { "切换到浅色主题" } else { "切换到深色主题" };
+        let theme_icon = if self.dark { IconName::Sun } else { IconName::Moon };
         h_flex()
             .items_end().gap(px(16.)).flex_shrink_0()
             .justify_between()
@@ -1416,6 +1606,24 @@ impl AppView {
                     .child(
                         button(theme,"clear-files","清空", Some(IconName::Trash), ActionStyle::Ghost, busy || self.files.is_empty())
                  .on_click(cx.listener(|this, _, _, cx| this.clear_files(cx))),
+                    )
+                    .child(
+                        div()
+                            .id("theme-toggle")
+                            .flex().flex_shrink_0().items_center().justify_center()
+                            .size(px(32.))
+                            .rounded(px(4.))
+                            .bg(theme.control_face)
+                            .border_1().border_color(theme.stroke)
+                            .aria_label(theme_tip)
+                            .cursor_pointer()
+                            .hover(move |s| s.bg(theme.control_hover))
+                            .active(move |s| s.bg(theme.press))
+                            .focus_visible(move |s| focus_ring(s, theme))
+                            .child(Icon::new(theme_icon).with_size(px(16.)).text_color(theme.ink))
+                 .on_click(cx.listener(|this, event: &ClickEvent, window, cx| {
+                     this.toggle_theme(event.position(), window, cx)
+                 })),
                     ),
             )
             .into_any_element()
@@ -1698,11 +1906,7 @@ impl AppView {
                     .child(h_flex().size(px(26.)).items_center().justify_center().rounded_full().border_1()
                         .border_color(rgba(0xffffff3a)).bg(color)
                         .when(selected,|d|d.child(Icon::new(IconName::Check).with_size(px(16.)).text_color(on_accent(color)))))
-                    .on_click(cx.listener(move |this,_,_,cx| {
-                        this.accent=choice;
-                        apply_component_accent(this.dark,choice,this.font_choice,cx);
-                        cx.notify();
-                    })));
+                    .on_click(cx.listener(move |this,_,_,cx| this.set_accent(choice,cx))));
             }
             let divider=||div().w_full().h(px(1.)).bg(theme.stroke);
             sections.push(group_card(theme)
@@ -1768,6 +1972,7 @@ impl AppView {
                  .on_click(cx.listener(|this, _, _, cx| {
                                     this.output_dir = None;
                                     this.push_log("输出目录恢复为源文件所在目录");
+                                    this.persist_settings();
                                     cx.notify();
                                 })),
                         ),
@@ -1788,10 +1993,10 @@ impl AppView {
         );
 
 
-        sections.push(switch_row("opt-recursive", "包含子文件夹", self.include_subfolders,busy,theme,window,cx,|v,b|v.include_subfolders=b));
-        sections.push(switch_row("opt-metadata", "QQ 音乐标签与封面补全", self.complete_metadata,busy,theme,window,cx,|v,b|v.complete_metadata=b));
-        sections.push(switch_row("opt-cover", "写入专辑封面", self.write_cover,busy || !self.complete_metadata,theme,window,cx,|v,b|v.write_cover=b));
-        sections.push(switch_row("opt-dry-run", "仅预览，不写入/不转码", self.dry_run,busy,theme,window,cx,|v,b|v.dry_run=b));
+        sections.push(switch_row("opt-recursive", "包含子文件夹", self.include_subfolders,busy,theme,window,cx,|v,b|{v.include_subfolders=b;v.persist_settings();}));
+        sections.push(switch_row("opt-metadata", "QQ 音乐标签与封面补全", self.complete_metadata,busy,theme,window,cx,|v,b|{v.complete_metadata=b;v.persist_settings();}));
+        sections.push(switch_row("opt-cover", "写入专辑封面", self.write_cover,busy || !self.complete_metadata,theme,window,cx,|v,b|{v.write_cover=b;v.persist_settings();}));
+        sections.push(switch_row("opt-dry-run", "仅预览，不写入/不转码", self.dry_run,busy,theme,window,cx,|v,b|{v.dry_run=b;v.persist_settings();}));
         let options=std::mem::take(&mut sections);
         sections.push(group_card(theme).children(options).into_any_element());
         }
@@ -2124,6 +2329,20 @@ impl Render for AppView {
                 }
             });
         }
+        if self.theme_reveal.is_some() {
+            let fade_done = self.theme_reveal.is_some_and(|reveal| {
+                reveal.switched
+                    && reveal.fade_started.is_some_and(|started| {
+                        started.elapsed().as_secs_f32()
+                            >= THEME_REVEAL_FADE_MS as f32 / 1000.0
+                    })
+            });
+            if fade_done || cx.reduce_motion() {
+                self.theme_reveal = None;
+            } else {
+                window.request_animation_frame();
+            }
+        }
         let root_bg = self.backdrop.background(self.dark, theme.bg);
         let titlebar = self.render_titlebar(theme);
         let header = self.render_header(theme, cx);
@@ -2169,12 +2388,21 @@ impl Render for AppView {
                 .justify_between()
                 .items_center()
                 .child(heading)
-                .when(page == SettingsPage::Appearance, |row| {
-                    row.child(
-                        small_button(theme,"reset-appearance","重置此页", ActionStyle::Normal, false)
+                .child(
+                    h_flex()
+                        .items_center()
+                        .gap(px(8.))
+                        .child(
+                            small_button(theme,"save-settings","保存配置", ActionStyle::Normal, false)
+                 .on_click(cx.listener(|this, _, _, cx| this.save_settings(cx))),
+                        )
+                        .when(page == SettingsPage::Appearance, |row| {
+                            row.child(
+                                small_button(theme,"reset-appearance","重置此页", ActionStyle::Normal, false)
                  .on_click(cx.listener(|this, _, _, cx| this.reset_appearance(cx))),
-                    )
-                });
+                            )
+                        }),
+                );
             let page_view = v_flex()
                 .flex_1()
                 .min_w(px(0.))
@@ -2203,7 +2431,7 @@ impl Render for AppView {
                 .into_any_element()
         };
 
-        div()
+        let mut root = div()
             .id("kugo-root")
             .flex()
             .flex_col()
@@ -2242,7 +2470,11 @@ impl Render for AppView {
                         window.prevent_default();
                         cx.stop_propagation();
                         cx.notify();
-                    }))))
+                    }))));
+        if let Some(overlay) = self.render_theme_reveal() {
+            root = root.child(overlay);
+        }
+        root
     }
 }
 
