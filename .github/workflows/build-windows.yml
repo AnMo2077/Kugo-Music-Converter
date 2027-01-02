@@ -132,6 +132,13 @@ jobs:
           }
           Get-Content "dist/MD5SUMS.txt"
           Get-ChildItem dist | Select-Object Name, Length
+          if (-not (Test-Path "dist-lite/KugoMusicConverter.exe")) {
+            throw "Lite package missing KugoMusicConverter.exe"
+          }
+          if (Test-Path "dist-lite/ffmpeg.exe") {
+            throw "Lite package must not contain ffmpeg.exe"
+          }
+          Get-ChildItem dist-lite | Select-Object Name, Length
 
       - name: Verify bundled FFmpeg works standalone
         shell: pwsh
@@ -149,7 +156,7 @@ jobs:
           if ($encoders -notmatch "libmp3lame") { throw "dist/ffmpeg.exe lacks libmp3lame" }
           Write-Host "Bundled FFmpeg verified: $size bytes"
 
-      - name: Create portable-only package
+      - name: Create portable packages (full + lite)
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
@@ -159,27 +166,30 @@ jobs:
           } else {
             $tag = "v$version"
           }
-          $packageName = "KugoStudio-$tag-windows-x64-portable"
-          $zipName = "$packageName.zip"
-          $staging = Join-Path $env:RUNNER_TEMP "KugoStudio-portable-stage"
-          Remove-Item $staging -Recurse -Force -ErrorAction SilentlyContinue
-          New-Item -ItemType Directory -Force -Path $staging | Out-Null
-          Copy-Item -Path "dist/*" -Destination $staging -Recurse -Force
           $releaseDir = Join-Path (Get-Location) "release"
           Remove-Item $releaseDir -Recurse -Force -ErrorAction SilentlyContinue
           New-Item -ItemType Directory -Force -Path $releaseDir | Out-Null
-          $zipPath = Join-Path $releaseDir $zipName
-          Compress-Archive -Path (Join-Path $staging "*") -DestinationPath $zipPath -CompressionLevel Optimal
-          if (-not (Test-Path $zipPath)) { throw "Portable ZIP was not created" }
-          $md5 = (Get-FileHash $zipPath -Algorithm MD5).Hash.ToLowerInvariant()
-          $sha = (Get-FileHash $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
-          Set-Content -LiteralPath (Join-Path $releaseDir "MD5SUMS.txt") -Value "$md5  $zipName" -Encoding Ascii
-          Set-Content -LiteralPath (Join-Path $releaseDir "SHA256SUMS.txt") -Value "$sha  $zipName" -Encoding Ascii
-          "PORTABLE_ZIP=$zipName" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-          "PORTABLE_MD5=$md5" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-          "PORTABLE_SHA256=$sha" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          $variants = @(
+            @{ Name = "full"; Dir = "dist" },
+            @{ Name = "lite"; Dir = "dist-lite" }
+          )
+          foreach ($variant in $variants) {
+            $src = Join-Path (Get-Location) $variant.Dir
+            if (-not (Test-Path $src)) { throw "Package source missing: $($variant.Dir)" }
+            $zipName = "KugoStudio-$tag-windows-x64-portable-$($variant.Name).zip"
+            $zipPath = Join-Path $releaseDir $zipName
+            Compress-Archive -Path (Join-Path $src "*") -DestinationPath $zipPath -CompressionLevel Optimal
+            if (-not (Test-Path $zipPath)) { throw "Portable ZIP was not created: $zipName" }
+            $md5 = (Get-FileHash $zipPath -Algorithm MD5).Hash.ToLowerInvariant()
+            $sha = (Get-FileHash $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
+            Set-Content -LiteralPath (Join-Path $releaseDir "MD5SUMS-$($variant.Name).txt") -Value "$md5  $zipName" -Encoding Ascii
+            Set-Content -LiteralPath (Join-Path $releaseDir "SHA256SUMS-$($variant.Name).txt") -Value "$sha  $zipName" -Encoding Ascii
+            $upper = $variant.Name.ToUpperInvariant()
+            "PORTABLE_${upper}_ZIP=$zipName" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+            "PORTABLE_${upper}_MD5=$md5" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+            "PORTABLE_${upper}_SHA256=$sha" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          }
           Get-ChildItem $releaseDir | Select-Object Name, Length
-          Get-Content (Join-Path $releaseDir "MD5SUMS.txt")
 
       - name: Upload portable package artifact
         uses: actions/upload-artifact@v4
@@ -197,41 +207,41 @@ jobs:
           RELEASE_SHA: ${{ github.sha }}
         run: |
           $ErrorActionPreference = "Stop"
-          $innerMd5 = (Get-Content "dist/MD5SUMS.txt" -Raw).Trim()
+          $fullMd5 = (Get-Content "dist/MD5SUMS.txt" -Raw).Trim()
+          $liteMd5 = (Get-Content "dist-lite/MD5SUMS.txt" -Raw).Trim()
           $body = @(
-            "Portable-only Windows x64 release for $env:RELEASE_TAG.",
+            "Windows x64 portable release for $env:RELEASE_TAG.",
             "",
             "Commit: $env:RELEASE_SHA",
             "",
-            "Release asset: $env:PORTABLE_ZIP",
+            "Two portable assets are published from the same build:",
             "",
-            "This is the portable edition only. No installer or setup package is published. Extract the ZIP and run KugoMusicConverter.exe; ffmpeg.exe is included beside it.",
+            "- Full: $env:PORTABLE_FULL_ZIP - bundles a static ffmpeg.exe (GPL), ready to use out of the box.",
+            "- Lite: $env:PORTABLE_LITE_ZIP - no ffmpeg.exe, much smaller; decryption and tag completion work as-is, transcoding needs your own FFmpeg placed beside the exe, in PATH, or via KUGO_FFMPEG.",
             "",
-            "## Portable ZIP MD5",
+            "No installer or setup package is published. Extract a ZIP and run KugoMusicConverter.exe.",
             "",
-            '```text',
-            "$env:PORTABLE_MD5  $env:PORTABLE_ZIP",
-            '```',
-            "",
-            "## Portable ZIP SHA-256",
+            "## ZIP checksums",
             "",
             '```text',
-            "$env:PORTABLE_SHA256  $env:PORTABLE_ZIP",
+            "$env:PORTABLE_FULL_MD5  $env:PORTABLE_FULL_ZIP",
+            "$env:PORTABLE_FULL_SHA256  $env:PORTABLE_FULL_ZIP",
+            "$env:PORTABLE_LITE_MD5  $env:PORTABLE_LITE_ZIP",
+            "$env:PORTABLE_LITE_SHA256  $env:PORTABLE_LITE_ZIP",
             '```',
             "",
-            "Verify on Windows PowerShell:",
+            "MD5SUMS-<variant>.txt and SHA256SUMS-<variant>.txt for each ZIP are attached to this release.",
             "",
-            '```powershell',
-            "Get-FileHash .\$env:PORTABLE_ZIP -Algorithm MD5",
-            "Get-FileHash .\$env:PORTABLE_ZIP -Algorithm SHA256",
-            '```',
-            "",
-            "MD5SUMS.txt and SHA256SUMS.txt for the portable ZIP are attached to this release.",
-            "",
-            "Files inside the portable ZIP (MD5):",
+            "Files inside the full ZIP (MD5):",
             "",
             '```text',
-            $innerMd5,
+            $fullMd5,
+            '```',
+            "",
+            "Files inside the lite ZIP (MD5):",
+            "",
+            '```text',
+            $liteMd5,
             '```'
           )
           Set-Content -LiteralPath "release-body.md" -Value ($body -join "`n") -Encoding utf8

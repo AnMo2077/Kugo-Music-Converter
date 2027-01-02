@@ -3,6 +3,7 @@
 /dist/*.exe
 /dist/**
 !/dist/.gitkeep
+/dist-lite/**
 
 # Local build / verification output
 *.log

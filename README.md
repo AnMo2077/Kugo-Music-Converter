@@ -22,9 +22,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Deploy
 powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -FfmpegPath C:\path\ffmpeg.exe -Toolchain stable-gnu
 ```
 
-输出位于 `dist/`：`KugoMusicConverter.exe`、`ffmpeg.exe`、`MD5SUMS.txt`、`SHA256SUMS.txt`、README 与许可文件。没有 FFmpeg 时仍可使用 Copy 解密与标签补全。
+输出两个目录：`dist/`（全量版）含 `KugoMusicConverter.exe`、`ffmpeg.exe`、`FFMPEG-SOURCE.md`、`MD5SUMS.txt`、`SHA256SUMS.txt`、README 与许可文件；`dist-lite/`（裸版）内容相同但不含 `ffmpeg.exe` 及其溯源文件。没有 FFmpeg 时仍可使用 Copy 解密与标签补全，只有 MP3/FLAC/WAV 转码需要它。
 
-GitHub Actions 工作流为 [`.github/workflows/build-windows.yml`](.github/workflows/build-windows.yml)。推送 `v*` 标签会自动测试、构建并发布 Release；**Release 只包含便携版** `KugoStudio-<tag>-windows-x64-portable.zip`、便携 ZIP 的 `MD5SUMS.txt` 和 `SHA256SUMS.txt`，不发布安装器。Release 说明中附带 ZIP 的 MD5/SHA-256 与 ZIP 内文件 MD5 列表。
+GitHub Actions 工作流为 [`.github/workflows/build-windows.yml`](.github/workflows/build-windows.yml)。推送 `v*` 标签会自动测试、构建并发布 Release，**同时提供两个便携包**：`KugoStudio-<tag>-windows-x64-portable-full.zip`（内置静态 FFmpeg，解压即用）和 `KugoStudio-<tag>-windows-x64-portable-lite.zip`（不含 FFmpeg，需自备），各自附带 `MD5SUMS-<variant>.txt` / `SHA256SUMS-<variant>.txt`，不发布安装器。Release 说明中附带两个 ZIP 的哈希与 ZIP 内文件 MD5 列表。
 
 ```powershell
 git tag v0.7.1

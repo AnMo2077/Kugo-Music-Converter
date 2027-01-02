@@ -1,4 +1,4 @@
-param(
+﻿param(
     [string]$Toolchain = "stable-gnu",
     [switch]$Deploy,
     [string]$FfmpegPath = ""
@@ -95,6 +95,28 @@ $sha256Lines = foreach ($file in $checksumFiles) {
 Set-Content -LiteralPath (Join-Path $dist "MD5SUMS.txt") -Value ($md5Lines -join "`n") -Encoding Ascii
 Set-Content -LiteralPath (Join-Path $dist "SHA256SUMS.txt") -Value ($sha256Lines -join "`n") -Encoding Ascii
 Write-Host "Checksums written: dist\MD5SUMS.txt and dist\SHA256SUMS.txt"
+
+# 裸版（lite）：与全量版同一份可执行文件，但不含 ffmpeg.exe 及其溯源文件。
+# 转码需要用户自备 FFmpeg（放到程序目录、设置 KUGO_FFMPEG 或放进 PATH）。
+$lite = Join-Path $repo "dist-lite"
+if (-not (Test-Path -LiteralPath $dist)) { throw "Full package directory is missing: $dist" }
+if (Test-Path -LiteralPath $lite) { Remove-Item -LiteralPath $lite -Recurse -Force }
+New-Item -ItemType Directory -Force -Path $lite | Out-Null
+$fullOnly = @("ffmpeg.exe", "FFMPEG-LICENSE.txt", "FFMPEG-SOURCE.md", "MD5SUMS.txt", "SHA256SUMS.txt")
+Get-ChildItem -LiteralPath $dist -File |
+    Where-Object { $_.Name -notin $fullOnly } |
+    ForEach-Object { Copy-Item -Force $_.FullName (Join-Path $lite $_.Name) }
+$liteFiles = Get-ChildItem -LiteralPath $lite -File | Sort-Object Name
+$liteMd5Lines = foreach ($file in $liteFiles) {
+    "{0}  {1}" -f (Get-FileHash -LiteralPath $file.FullName -Algorithm MD5).Hash.ToLowerInvariant(), $file.Name
+}
+$liteSha256Lines = foreach ($file in $liteFiles) {
+    "{0}  {1}" -f (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant(), $file.Name
+}
+Set-Content -LiteralPath (Join-Path $lite "MD5SUMS.txt") -Value ($liteMd5Lines -join "`n") -Encoding Ascii
+Set-Content -LiteralPath (Join-Path $lite "SHA256SUMS.txt") -Value ($liteSha256Lines -join "`n") -Encoding Ascii
+if (Test-Path (Join-Path $lite "ffmpeg.exe")) { throw "dist-lite must not contain ffmpeg.exe" }
+Write-Host "Lite package written: dist-lite\ (no ffmpeg.exe)"
 
 if ($Deploy) {
     $deployDir = Join-Path $env:LOCALAPPDATA "Programs\KugoStudio"
